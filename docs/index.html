@@ -32,23 +32,22 @@
     <p>You’ll need macOS or Linux, Git, Python 3.11+ and one signed-in coding CLI.</p>
     <h3>Install support for all three clients</h3>
     <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
-export PATH="$HOME/.ape/src:$PATH"
-ape install
-ape doctor</code></pre></div>
-    <p class="hint">Save the export line in your shell profile for future sessions. Check for <a href="guide.html#install">command conflicts</a> first.</p>
-    <p>For one repository, use <code>ape install --local</code>. For a single client, see <a href="guide.html#install">installation options</a>.</p>
-    <h3>Plan a change</h3>
+~/.ape/src/ape install</code></pre></div>
+    <p>Restart your client. For one repository, add <code>--local</code> when installing there. For a single client, see <a href="guide.html#install">installation options</a>.</p>
+    <h3>In your coding client</h3>
     <div class="toggle" aria-label="Choose a client" role="group">
       <button aria-pressed="true" data-client="claude">Claude Code</button>
       <button aria-pressed="false" data-client="codex">Codex</button>
       <button aria-pressed="false" data-client="agy">Antigravity</button>
     </div>
-    <p class="hint" id="agy-note" hidden>Use the interactive <code>agy</code> CLI for delegation.
-      See <a href="guide.html#agy">Antigravity setup</a> for model settings and app support.</p>
-    <div class="snippet"><pre><code>ape plan Login "Reject expired sessions" --agent <span>claude</span></code></pre></div>
+    <p class="hint" data-note="claude">Start with Fable and plan mode off. See <a href="guide.html#models">foreground settings</a>.</p>
+    <p class="hint" data-note="codex" hidden>Plan in a writable Astra session. Use Sol for execution.</p>
+    <p class="hint" data-note="agy" hidden>Plan with Neon and execute with Carbon. Use <a href="guide.html#agy">interactive agy</a> to approve delegation.</p>
+    <div class="snippet"><pre><code><span>/</span>make-plan Login reject expired sessions</code></pre></div>
     <h3>Read the plan, then start a fresh session</h3>
-    <div class="snippet"><pre><code>ape execute plans/Login.md --agent <span>claude</span></code></pre></div>
-    <p>Interrupted? Use <code>ape resume plans/Login.md</code> with any installed client. Review the <a href="guide.html#recovery">recovery notes</a> before switching.</p>
+    <p class="hint" data-note="claude">Run <code>/clear</code>, <code>/model sonnet</code> and <code>/effort medium</code> first.</p>
+    <div class="snippet"><pre><code><span>/</span>execute-plan plans/Login.md</code></pre></div>
+    <p>Repeat the execution command to resume. The <a href="guide.html#launcher">optional terminal launcher</a> can select the model and effort for you.</p>
   </section>
 </main>
 <footer><a href="guide.html#models">Model settings</a><a href="guide.html#help">Troubleshooting</a><a href="https://github.com/ekstremedia/ape/blob/main/LICENSE">MIT license</a></footer>

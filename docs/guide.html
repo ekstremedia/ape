@@ -14,16 +14,14 @@
 </header>
 <main>
 <h1>Using ape</h1>
-<p><a href="#install">Install</a> · <a href="#models">Models</a> · <a href="#recovery">Resume work</a> · <a href="#help">Troubleshooting</a></p>
+<p><a href="#install">Install</a> · <a href="#models">Models</a> · <a href="#launcher">CLI</a> · <a href="#recovery">Resume work</a> · <a href="#help">Troubleshooting</a></p>
 <h2 id="install">Choose an installation</h2>
-<p>Run <code>command -v ape</code> before the <a href="./#start">quick start</a>.
-If it prints another tool, use a dedicated shell with the ape checkout first on PATH.
-Keep this shell open when starting a client so workers can find the CLI.</p>
-<p><code>ape install</code> sets up Claude Code, Codex and Antigravity for your account.
-Run it again to add missing adapters. Choose one of these alternatives to narrow the install.</p>
-<pre><code>ape install --local                 # all three in this Git project
-ape install --agent codex           # only Codex
-ape install --local --agent agy     # only Antigravity in this project</code></pre>
+<p>The <a href="./#start">quick start</a> installs skills for all three clients.
+The skills include the scripts for locking plans and requesting Codex reviews.
+Use the full path <code>~/.ape/src/ape</code> anywhere this guide says <code>ape</code> if you skip PATH setup.</p>
+<pre><code>~/.ape/src/ape install --local                 # all three in this project
+~/.ape/src/ape install --agent codex           # only Codex
+~/.ape/src/ape install --local --agent agy     # only Antigravity here</code></pre>
 <p>Choose <code>claude</code>, <code>codex</code> or <code>agy</code> for one client.
 <code>--agent both</code> still selects Claude Code and Codex.
 Updating or uninstalling only affects previously installed adapters in that scope.</p>
@@ -34,8 +32,8 @@ Agents live in <code>~/.claude/agents</code> and <code>~/.codex/agents</code>.
 Local installation uses those paths relative to the project. Keep the installation
 records under <code>.ape</code> so updates know which files belong to ape.</p>
 <pre><code>git -C ~/.ape/src pull --ff-only
-ape update
-ape doctor</code></pre>
+~/.ape/src/ape update
+~/.ape/src/ape doctor</code></pre>
 <p>Use the same <code>--local</code> flag for local maintenance. <code>ape uninstall</code>
 removes unchanged managed files. It leaves your plans, edited files, preferences
 and checkout in place.</p>
@@ -51,37 +49,34 @@ reviewer = ["opus", "high"]
 
 [codex]
 implementer = ["gpt-6.2-sol", "high"]</code></pre>
-<p>Without <code>--agent</code>, the launcher picks the first configured client on PATH in this order — Claude, Codex, agy. The model shown at launch is a
-request. Check the client for actual routing. Access and supported effort vary.</p>
+<p>Select the model and effort in your client before starting. The optional launcher supplies these settings for you.</p>
 <h3>Claude Code</h3>
 <p>For native commands launch Claude with
 <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude</code>. Use Fable in normal
 mode to plan. Clear the conversation, select Sonnet at medium effort and execute.</p>
-<pre><code>/ape:plan Login reject expired sessions
+<pre><code>/make-plan Login reject expired sessions
 /clear
 /model sonnet
 /effort medium
-/ape:execute plans/Login.md</code></pre>
-<p>Alternatively try <code>/ape:run plans/Login.md</code> from the planning
+/execute-plan plans/Login.md</code></pre>
+<p>Alternatively try <code>/run-plan plans/Login.md</code> from the planning
 session. This experimental fork uses a dedicated orchestrator. Use foreground
 execution if the fork lacks progress or you need to steer it.</p>
 <h3>Codex</h3>
-<p>Use <code>$ape-plan</code> with Astra, then <code>$ape-execute</code> in a
-fresh Sol session. <code>$ape-run</code> shows the CLI handoff. On clients
+<p>Use <code>$make-plan</code> with Astra, then <code>$execute-plan</code> in a
+fresh Sol session. <code>$run-plan</code> shows the native handoff. On clients
 without named agent selection, the skill supplies explicit model, effort
 and worker instructions to a fresh subagent.</p>
 <p>Codex reviews run separately with <code>codex exec --sandbox read-only</code>.
 That limits shell writes. Connected tools may have their own permissions.
-If the execution sandbox blocks authentication, run
-<code>ape review plans/Login.md</code> from your terminal and bring the findings
+If the execution sandbox blocks authentication, run the review command printed by the skill from your terminal and bring the findings
 back to the executor. Never bypass the sandbox to enable a review.</p>
 
 <h3 id="agy">Google Antigravity</h3>
-<pre><code>ape doctor --agent agy
-ape plan Login "Reject expired sessions" --agent agy
-ape execute plans/Login.md --agent agy</code></pre>
-<p>Use a signed-in <code>agy</code> CLI. The launcher starts a fresh interactive
-session with Gemini 4 Neon for planning or Carbon for execution.
+<pre><code>/make-plan Login reject expired sessions</code></pre>
+<p>Open a fresh session for execution.</p>
+<pre><code>/execute-plan plans/Login.md</code></pre>
+<p>Use the interactive CLI with Gemini 4 Neon for planning and Carbon for execution.
 Doctor checks both IDs against <code>agy models</code>. If either is missing,
 choose available IDs and matching efforts in your config, then refresh.</p>
 <pre><code>[agy]
@@ -91,23 +86,33 @@ reviewer = ["pro", "native"]</code></pre>
 <p>Workers use Antigravity’s <a href="https://antigravity.google/docs/subagents/">native tiers</a>
 (<code>flash</code>, <code>inherit</code> or <code>pro</code>). Antigravity controls their effort.
 Reviewers request only file reading and messaging. Keep the gate open if they cannot run or have write access.</p>
-<p>For the app, restart after installation and look for <code>/ape-agy-plan</code>,
-<code>/ape-agy-execute</code> and <code>/ape-agy-run</code>.
-The last command prints the CLI handoff. The <a href="https://antigravity.google/docs/customization-discovery/">shared discovery paths</a>
+<p>For the app, restart after installation and look for <code>/make-plan</code>,
+<code>/execute-plan</code> and <code>/run-plan</code>.
+The last command prints the native handoff. The <a href="https://antigravity.google/docs/customization-discovery/">shared discovery paths</a>
 are <code>~/.gemini/config/</code> globally and <code>.agents/</code> locally,
 each with <code>skills/</code> and <code>agents/</code> underneath.</p>
 <p><strong>Preview limits.</strong> Tested model discovery and the handoff command
-on agy 1.5.32. Print mode denied a subagent request that needed approval.
+on agy 1.5.32 and the short handoff on 1.6.0. Print mode on 1.5.32 denied a subagent request that needed approval.
 Use an interactive session. App discovery and full cross-client execution still need validation.</p>
 
+<h2 id="launcher">Optional terminal launcher</h2>
+<p>Use the launcher to select a model and start a new session from your shell.
+Check <code>command -v ape</code> for conflicts before adding the checkout to PATH.
+You can also use <code>~/.ape/src/ape</code> directly.</p>
+<pre><code>export PATH="$HOME/.ape/src:$PATH"
+ape
+ape execute plans/Login.md --agent codex</code></pre>
+<p>Without <code>--agent</code>, the launcher selects the first configured client on PATH
+in this order — Claude, Codex, agy. Check the actual model in the client.</p>
+
 <h2 id="recovery">Resume work</h2>
-<p>Execution defaults to autonomous decisions within scope. Pass <code>--interactive</code>
+<p>Repeat the native execution command with the same plan to resume. Execution defaults to autonomous decisions within scope. Pass <code>--interactive</code> to the launcher
 to discuss significant design decisions. Both modes keep the terminal attached.
 Workers can request a senior implementer or advisor. Look for checks and
 decisions in the plan before moving on.</p>
 <pre><code>ape resume plans/Login.md --agent codex</code></pre>
 <p>End the previous session first. Use the same working tree so the new client can
-inspect partial changes. The launcher owns a lock beside the plan until it exits.
+inspect partial changes. Both workflows lock the plan during execution.
 After a crash, verify that no executor is running before using
 <code>ape unlock plans/Login.md</code>.</p>
 <p><code>--recover</code> watches the plan for progress. It warns after 30 quiet minutes
@@ -116,8 +121,13 @@ unfinished checkpoint. A blocked phase or an interrupt stops retries.
 Resume manually after closing a session normally.</p>
 
 <h2 id="help">Troubleshooting</h2>
-<p><strong>Missing command?</strong> Check PATH in the client’s shell. Restart
-after <code>ape doctor</code>. Doctor compares native files with configured roles.
+<p><strong>Missing command?</strong> Restart the client after installation.
+The installer preserves existing commands. If a short name is taken, use
+the matching namespaced command instead.</p>
+<pre><code>Claude Code    /ape:plan      /ape:execute      /ape:run
+Codex          $ape-plan      $ape-execute      $ape-run
+Antigravity    /ape-agy-plan  /ape-agy-execute  /ape-agy-run</code></pre>
+<p>Use <code>~/.ape/src/ape doctor</code> to compare installed files with configured roles.
 It cannot verify subscription access or prove that a worker used a model.</p>
 <p><strong>Customized file?</strong> Back it up, compare with the output of
 <code>ape build</code>, move the edited file aside and run <code>ape refresh</code>.

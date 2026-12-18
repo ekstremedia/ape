@@ -224,6 +224,17 @@ The stable release remains open. Recheck these results when updating either clie
 - Still to verify before stable release: sustained interactive use, real compaction,
   escalation, restart after client failure and the forked run log on current clients.
 
+### Native commands
+
+Install all three adapters by default. Keep the launcher optional after installation.
+Use the original short command names where available and keep namespaced fallbacks.
+
+- With no `ape` on PATH, Claude Code 2.1.352 ran `/make-plan` and `/execute-plan`
+  in separate sessions. The fix passed four tests, completed review and released the lock.
+- In the same local install, Codex CLI 0.179.0 resolved `$execute-plan` to the
+  Codex helper and roles. agy 1.6.0 returned the handoff for `/run-plan`.
+  These were discovery checks only.
+
 ## Deviations and declined findings
 
 - Codex blocked a lock in Git metadata. Claims now live beside the plan.

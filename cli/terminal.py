@@ -145,6 +145,10 @@ def welcome(scopes):
         local = " --local" if "project" in scopes.values() else ""
         print(command_row("ape doctor" + local, "Check setup", width))
     print()
+    print(command_row("/make-plan  /execute-plan", "Claude Code · Antigravity", width))
+    print(command_row("$make-plan  $execute-plan", "Codex", width))
+    print()
+    print("  " + heading("Optional launcher"))
     goal = '"Reject expired sessions"' if width >= 42 else '"Fix login"'
     for action, args in (
         ("plan", "Login " + paint(goal, "peach")),

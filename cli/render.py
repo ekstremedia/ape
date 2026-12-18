@@ -16,6 +16,7 @@ ADAPTERS = {
     "agy": ROOT / "adapters/agy",
 }
 SKILL_PREFIX = {"claude": "ape:", "codex": "ape-", "agy": "ape-agy-"}
+SHORTCUTS = {"plan": "make-plan", "execute": "execute-plan", "run": "run-plan"}
 DESCRIPTIONS = {
     "plan": "Research a change and save a portable ape plan.",
     "execute": "Execute or resume an ape plan with delegated workers.",
@@ -116,7 +117,7 @@ def agent(client, role, pair):
     return f"---\n{header}\n---\n\n{prompt}\n"
 
 
-def skill(client, action, roles):
+def skill(client, action, roles, helper):
     adapter = ADAPTERS[client]
     model, effort = roles["planner" if action == "plan" else "orchestrator"]
     claude = client == "claude"
@@ -148,6 +149,9 @@ def skill(client, action, roles):
             content += "\n\nPlan and run instructions: $ARGUMENTS"
         execution = read("execution").replace("{{review}}", read("review"))
         content += "\n\n" + execution.replace("{{recovery}}", read("recovery"))
+    content = content.replace("{{helper}}", helper).replace(
+        "{{reviewer}}", " ".join(roles["reviewer"])
+    )
     content = content.replace("{{model}}", model).replace("{{effort}}", effort)
     content = content.replace("{{executor}}", " at ".join(roles["orchestrator"]))
     if client == "agy":
@@ -155,6 +159,28 @@ def skill(client, action, roles):
             content = content.replace("ape-" + role, "ape-agy-" + role)
         header += " Use only with Antigravity."
     return f"---\n{header}\n---\n\n{content}\n"
+
+
+def shortcut(client, action, source, *, shared):
+    name = SHORTCUTS[action]
+    if not shared:
+        # Claude needs the original model, effort and fork frontmatter.
+        return source.replace(
+            f"name: {SKILL_PREFIX[client]}{action}\n", f"name: {name}\n", 1
+        )
+    # Local Codex and Antigravity skills share one directory. Resolve the
+    # platform at invocation so either adapter can be removed independently.
+    return f"""---
+name: {name}
+description: {DESCRIPTIONS[action]}
+---
+
+Read the sibling skill for the current client, relative to this SKILL.md.
+In Codex use `../ape-{action}/SKILL.md`. In Antigravity use
+`../ape-agy-{action}/SKILL.md`. Apply its full procedure to the original
+arguments. If that file is missing, stop and report the missing adapter.
+Do not delegate to another client.
+"""
 
 
 def render(client, roles, *, global_install=False):
@@ -171,8 +197,18 @@ def render(client, roles, *, global_install=False):
         files[f"{directory}/agents/ape-{role}.{suffix}"] = agent(client, role, pair)
     directory = {"claude": ".claude", "codex": ".agents", "agy": agy_root}[client]
     prefix = f"{directory}/skills/{SKILL_PREFIX[client]}"
-    for action in ("plan", "execute", "run"):
-        files[f"{prefix}{action}/SKILL.md"] = skill(client, action, roles)
+    scripts = f"{prefix}execute/scripts"
+    files[f"{scripts}/native.py"] = (ROOT / "cli/native.py").read_text()
+    if client == "codex":
+        files[f"{scripts}/reviewer.md"] = read("reviewer") + "\n"
+    root = "$HOME/" if global_install else ""
+    helper = f'python3 "{root}{scripts}/native.py"'
+    for action, name in SHORTCUTS.items():
+        source = skill(client, action, roles, helper)
+        files[f"{prefix}{action}/SKILL.md"] = source
+        files[f"{directory}/skills/{name}/SKILL.md"] = shortcut(
+            client, action, source, shared=directory == ".agents" and not global_install
+        )
     if claude:
         for item in (
             "hooks/hooks.json",

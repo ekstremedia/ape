@@ -9,6 +9,7 @@ Close finished agents. Use follow-ups for corrections.
 
 {{workers}}
 
-For each review run ape review <plan-path> with the review brief on stdin.
-If a sandbox or login prevents this, checkpoint and ask the user to run
-that command from a terminal. Never weaken sandbox settings to get a review.
+For each review, run `{{helper}} review "<path>" {{reviewer}}` with the
+brief on stdin. It uses a fresh codex exec process in a read-only sandbox.
+On failure or empty output, checkpoint and report the full command to run
+in a terminal. Leave the gate open. Never weaken sandbox settings.

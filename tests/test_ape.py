@@ -32,7 +32,7 @@ class NativeFiles(unittest.TestCase):
                     json.loads(content)
                 if path.endswith("SKILL.md"):
                     self.assertNotIn("{{", content)
-            self.assertEqual(sum(p.endswith("SKILL.md") for p in files), 3)
+            self.assertEqual(sum(p.endswith("SKILL.md") for p in files), 6)
 
     def test_handoff(self):
         files = render("claude", DEFAULTS["claude"])
@@ -61,7 +61,7 @@ class NativeFiles(unittest.TestCase):
                 "fresh independent review",
                 "global checks",
                 "after compaction",
-                "ape claim",
+                "native.py",
             ):
                 self.assertIn(rule, procedure)
 
@@ -247,8 +247,10 @@ class Installation(unittest.TestCase):
         other = self.root / "ape"
         other.write_text("#!/bin/sh\nexit 1\n")
         other.chmod(0o755)
-        self.assertIn("another ape", self.ape("install", fail=True))
-        self.assertTrue(other.is_file())
+        self.assertIn("another ape", self.ape("install"))
+        self.assertIn("another ape", self.ape("doctor"))
+        self.assertTrue((self.home / ".claude/skills/make-plan/SKILL.md").exists())
+        self.assertEqual(other.read_text(), "#!/bin/sh\nexit 1\n")
 
     def test_symlinked_destinations(self):
         folder = self.home / ".codex/agents"
@@ -363,3 +365,64 @@ class Installation(unittest.TestCase):
         self.assertIn("ape-agy-reviewer", skill)
         self.assertIn("incomplete review", skill)
         self.assertNotIn("ape-implementer", skill)
+
+    def test_native_shortcuts_without_ape_on_path(self):
+        self.ape("install", "--local")
+        for root in (".agents", ".claude"):
+            for name in ("make-plan", "execute-plan", "run-plan"):
+                path = self.project / root / "skills" / name / "SKILL.md"
+                text = path.read_text()
+                self.assertIn(f"name: {name}", text)
+                self.assertNotIn("ape execute ", text)
+        helpers = list(self.project.glob(".*/skills/*/scripts/native.py"))
+        self.assertEqual(len(helpers), 3)
+        for helper in helpers:
+
+            def invoke(*args, helper=helper):
+                return subprocess.run(
+                    [sys.executable, helper, *args],
+                    cwd=self.project,
+                    env=self.env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    input="Review this diff.",
+                ).stdout
+
+            token = invoke("claim", self.plan).strip()
+            self.assertEqual(len(token), 24)
+            self.ape("claim", self.plan, fail=True)
+            invoke("release", self.plan, token)
+            self.assertFalse(list(self.project.glob(".ape-*.lock")))
+            if (helper.parent / "reviewer.md").exists():
+                self.assertIn(
+                    "--sandbox\nread-only", invoke("review", self.plan, "model", "high")
+                )
+
+    def test_existing_shortcuts_are_preserved(self):
+        skill = self.home / ".claude/skills/make-plan/SKILL.md"
+        command = self.home / ".claude/commands/execute-plan.md"
+        for path in (skill, command):
+            path.parent.mkdir(parents=True)
+            path.write_text("my workflow")
+        self.assertIn("Keep existing command", self.ape("install"))
+        self.assertFalse((self.home / ".claude/skills/execute-plan/SKILL.md").exists())
+        planner = self.home / ".claude/skills/ape:plan/SKILL.md"
+        self.assertIn("/ape:execute <path>", planner.read_text())
+        self.assertNotIn("/execute-plan <path>", planner.read_text())
+        self.ape("update")
+        self.ape("doctor")
+        self.ape("uninstall")
+        for path in (skill, command):
+            self.assertEqual(path.read_text(), "my workflow")
+
+    def test_shared_local_commands_survive_each_uninstall_order(self):
+        path = self.project / ".agents/skills/make-plan/SKILL.md"
+        for first, second in [("codex", "agy"), ("agy", "codex")]:
+            self.ape("install", "--local", "--agent", first)
+            self.ape("install", "--local", "--agent", second)
+            self.ape("uninstall", "--local", "--agent", first)
+            self.assertTrue(path.is_file())
+            self.ape("doctor", "--local", "--agent", second)
+            self.ape("uninstall", "--local", "--agent", second)
+            self.assertFalse(path.exists())

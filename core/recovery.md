@@ -11,7 +11,9 @@ Recheck uncertain outcomes before retrying. Never replay a migration or other
 side effect blindly. Keep previous rulings. Checkpoint before stopping.
 If all phases are checked but integration is outstanding, run integration.
 
-For a direct native invocation, first run `ape claim <path>` once. Stop on
-failure. Save the returned token and run `ape release <path> <token>` before
-exiting. Never unlock another run. A launcher-claim means the launcher
-owns the lock and handles release. Keep the same claim after compaction.
+The installed helper is `{{helper}}`. Use the repository root as the working
+directory. A launcher-claim means the launcher owns the lock and releases it.
+Otherwise, before editing, run the helper with `claim "<path>"` once. Stop on
+failure. Save the token. Keep the same claim after compaction. Run the helper
+with `release "<path>" <token>` on completion or a clean stop. Never unlock
+another session.

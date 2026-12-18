@@ -51,4 +51,6 @@ class Welcome(unittest.TestCase):
         )
         for screen in (self.render(80, NO_COLOR="1"), self.render(80, TERM="dumb")):
             self.assertNotIn("\x1b", screen)
+            self.assertIn("/make-plan  /execute-plan", screen)
+            self.assertIn("$make-plan  $execute-plan", screen)
             self.assertIn("ape --help", screen)

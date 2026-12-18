@@ -60,7 +60,10 @@ FORKED_SKILL_PREFIX = "Base directory for this skill: "
 # The forked skill that is an orchestrator, and the agent it should run as.
 # When its `agent:` line does not resolve it runs as general-purpose instead,
 # with nothing withheld.
-FORKED_ORCHESTRATORS = {"run-plan": "plan-orchestrator", "ape:run": "ape-orchestrator"}
+FORKED_ORCHESTRATORS = {
+    "run-plan": ("plan-orchestrator", "ape-orchestrator"),
+    "ape:run": ("ape-orchestrator",),
+}
 # Search agents that inherit the session model — using one for breadth-first
 # research defeats the cheap researcher tier.
 INHERITS_SESSION_MODEL = {"Explore", "general-purpose", "Plan"}
@@ -424,9 +427,9 @@ def report(summary):
     for entry in forked.values():
         skill, atype = entry["forked_skill"], entry["agent_type"]
         expected = FORKED_ORCHESTRATORS.get(skill)
-        if expected and unqualify(atype) != expected:
+        if expected and unqualify(atype) not in expected:
             warnings.append(
-                f"/{skill} ran as {atype}, not {expected} — its agent: line did "
+                f"/{skill} ran as {atype}, not {' or '.join(expected)} — its agent: line did "
                 f"not resolve (a plugin install, or a missing agent file), so "
                 f"Write was not withheld from the orchestrator"
             )

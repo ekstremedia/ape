@@ -197,6 +197,11 @@ class VerifyModels(unittest.TestCase):
         # orchestrator is not counted as a worker.
         self.assertIn("worker share of output tokens: 33%", out)
 
+    def test_run_plan_accepts_the_ape_orchestrator(self):
+        write_jsonl(self.session, [{"type": "user", "message": {"content": "/run-plan plans/X.md"}}])
+        self.forked("o1", "ape-orchestrator", assistant("m1"))
+        self.assertNotIn("WARNING", self.report_of())
+
     def test_a_forked_orchestrator_on_the_wrong_agent_is_reported(self):
         write_jsonl(self.session, [{"type": "user", "message": {"content": "/run-plan plans/X.md"}}])
         self.forked("o1", "general-purpose", assistant("m1"))

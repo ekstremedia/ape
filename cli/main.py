@@ -9,8 +9,9 @@ from pathlib import Path
 
 import terminal
 from install import manage, manifest
-from render import ADAPTERS, DEFAULTS, ROOT, config, render
-from session import claim, git, launch, lock_path, plan_path, release, review
+from native import claim, git, lock_path, plan_path, release, review
+from render import ADAPTERS, DEFAULTS, ROOT, config, read, render
+from session import launch
 
 GROUPS = {
     "Workflow": {
@@ -132,7 +133,12 @@ def main():
             and Path(other).resolve() != ROOT / "ape"
             and action in ("doctor", "install")
         ):
-            raise ValueError(f"another ape command is first on PATH: {other}")
+            print(
+                terminal.paint("Warning:", "peach"),
+                f"another ape command is first on PATH: {other}.",
+                f"Use {ROOT / 'ape'} for maintenance.",
+                file=sys.stderr,
+            )
         base = git("rev-parse", "--show-toplevel") if args.local else home
         if args.agent:
             clients = {"both": ["claude", "codex"], "all": list(ADAPTERS)}.get(
@@ -162,7 +168,7 @@ def main():
         elif action == "unlock":
             lock_path(plan).unlink()
         else:
-            return review(plan, config(root)["codex"]["reviewer"])
+            return review(plan, config(root)["codex"]["reviewer"], read("reviewer"))
         return 0
     if action != "plan":
         args.target = str(plan_path(args.target, root))

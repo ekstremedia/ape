@@ -27,9 +27,10 @@ class Documentation(unittest.TestCase):
         page = (ROOT / "docs/index.html").read_text()
         self.assertIn("<h1>Agent Plan and Execute</h1>", page)
         install, examples = page.split('<div class="toggle"')
-        self.assertIn("ape install\nape doctor", install)
+        self.assertIn("~/.ape/src/ape install", install)
         self.assertNotIn("--agent", install)
-        self.assertIn("ape execute", examples)
+        self.assertIn("execute-plan plans/Login.md", examples)
+        self.assertIn("make-plan Login", examples)
 
     def test_quick_start(self):
         readme = (ROOT / "README.md").read_text()

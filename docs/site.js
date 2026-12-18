@@ -1,10 +1,12 @@
 const clients = document.querySelectorAll('[data-client]')
 for (const button of clients) {
   button.addEventListener('click', () => {
-    document.querySelector('#agy-note').hidden = button.dataset.client !== 'agy'
+    for (const note of document.querySelectorAll('[data-note]')) {
+      note.hidden = note.dataset.note !== button.dataset.client
+    }
     for (const item of clients) item.setAttribute('aria-pressed', item === button)
     for (const name of document.querySelectorAll('code span')) {
-      name.textContent = button.dataset.client
+      name.textContent = button.dataset.client === 'codex' ? '$' : '/'
     }
   })
 }

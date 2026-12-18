@@ -1,3 +1,3 @@
-Show the user the fresh-session command for the named plan:
-ape execute "<path>" --agent agy
-Ask for the path if missing. Leave this planning session untouched.
+Ask for the plan path if missing. Keep this planning session unchanged.
+Show how to hand off to a fresh {{executor}} session:
+/execute-plan <path>

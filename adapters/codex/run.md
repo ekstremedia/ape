@@ -1,3 +1,3 @@
-Offer the exact fresh-session command: ape execute <plan-path> --agent codex.
-This client cannot guarantee a model switch and a fresh interactive terminal
-inside a skill. Do not start implementation in the planning thread.
+Ask for the plan path if missing. Keep this planning session unchanged.
+Show how to hand off to a fresh {{executor}} session:
+$execute-plan <path>

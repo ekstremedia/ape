@@ -1,55 +1,16 @@
 """Keep the terminal attached to the client. Lock only a single saved plan."""
 
-import hashlib
 import json
 import os
 import re
-import secrets
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from render import SKILL_PREFIX, read
+from native import claim, plan_path, release
+from render import SKILL_PREFIX
 from terminal import heading, paint
-
-
-def git(*args):
-    result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
-    if result.returncode:
-        raise ValueError(result.stderr.strip())
-    return Path(result.stdout.strip()).resolve()
-
-
-def plan_path(name, root):
-    plan = Path(name).resolve(strict=True)
-    if not plan.is_relative_to(root) or plan.suffix != ".md" or not plan.is_file():
-        raise ValueError("expected a Markdown plan inside this repository")
-    return plan
-
-
-def lock_path(plan):
-    key = hashlib.sha256(os.fsencode(plan)).hexdigest()
-    return plan.parent / (".ape-" + key + ".lock")
-
-
-def claim(plan):
-    path = lock_path(plan)
-    token = secrets.token_hex(12)
-    try:
-        with path.open("x") as file:
-            file.write(token)
-    except FileExistsError:
-        raise ValueError(
-            f"plan already claimed. If the previous session ended, run ape unlock {plan}"
-        ) from None
-    return token
-
-
-def release(plan, token):
-    path = lock_path(plan)
-    if path.exists() and path.read_text() == token:
-        path.unlink()
 
 
 def command(client, pair, prompt):
@@ -74,28 +35,6 @@ def command(client, pair, prompt):
         f'model_reasoning_effort="{effort}"',
         prompt,
     ]
-
-
-def review(plan, pair):
-    model, effort = pair
-    brief = "" if sys.stdin.isatty() else sys.stdin.read()
-    prompt = f"{read('reviewer')}\nPlan: {plan}\n{brief}"
-    return subprocess.run(
-        [
-            "codex",
-            "exec",
-            "--sandbox",
-            "read-only",
-            "--model",
-            model,
-            "-c",
-            f'model_reasoning_effort="{effort}"',
-            "-",
-        ],
-        check=False,
-        input=prompt,
-        text=True,
-    ).returncode
 
 
 def foreground(argv, env, plan, monitor):
