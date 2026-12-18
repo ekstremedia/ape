@@ -24,9 +24,12 @@ cp -Rn local/. /path/to/project/   # one repository</code></pre>
 <p>Keep the original folder for comparison when updating or removing files. If you already have a command with the same name, use the <a href="#help">namespaced command</a>.</p>
 <h3 id="plugins">Plugins in preview</h3>
 <p>Use the asset listed for your client. Keep the download directory for future updates.</p>
-<p><strong>Claude Code</strong> accepts a marketplace file. Use the <code>marketplace.json</code> asset from the chosen release. It includes the URL and checksum for <code>ape-claude-plugin.zip</code>.</p>
-<pre><code>claude plugin marketplace add ./marketplace.json
-claude plugin install ape@ape</code></pre>
+<p><strong>Claude Code.</strong> Download <code>marketplace.json</code>. Register the directory so Claude can reload the catalog after restarting.</p>
+<pre><code>mkdir -p ape-market/.claude-plugin
+cp marketplace.json ape-market/.claude-plugin/
+claude plugin marketplace add "$PWD/ape-market"
+claude plugin install ape@ape
+claude plugin list</code></pre>
 <p>Use <code>/ape:make-plan</code>, <code>/ape:execute-plan</code> and <code>/ape:run-plan</code>. Claude ignores <a href="https://code.claude.com/docs/en/sub-agents">permissionMode in plugins</a>. Reviewers still have an explicit read-only tool list.</p>
 <p><strong>Codex</strong> uses a local marketplace. Keep the extracted folder. The skills include worker instructions for clients without named agents.</p>
 <pre><code>unzip ape-codex-plugin.zip -d ape-codex
@@ -53,8 +56,28 @@ records under <code>.ape</code> so updates know which files belong to ape.</p>
 <h2 id="updates">Get updates</h2>
 <p>Finish active sessions first. Restart the client after updating. Release downloads include a <code>SHA256SUMS</code> file to check against your download.</p>
 <p><strong>Manual.</strong> Extract the new version separately. Compare it to your previous download and replace only unchanged Ape files. Preserve your own edits.</p>
-<p><strong>Claude plugin.</strong> Replace the saved marketplace file at the same path, then run <code>claude plugin update ape@ape</code>. For automatic stable updates once a stable release exists, register the following URL instead of a local file. Enable auto-update for Ape in <a href="https://code.claude.com/docs/en/plugins/install">/plugin → Marketplaces</a>.</p>
-<pre><code>claude plugin marketplace add https://github.com/ekstremedia/ape/releases/latest/download/marketplace.json</code></pre>
+<p><strong>Claude plugin.</strong> Download the new <code>marketplace.json</code> and run these commands from the original download directory.</p>
+<pre><code>cp marketplace.json ape-market/.claude-plugin/
+claude plugin marketplace update ape
+claude plugin update ape@ape</code></pre>
+<details>
+<summary>Automatic Claude plugin updates after the first stable release</summary>
+<p>For a fresh install, use a hosted marketplace in place of the local directory. Merge this entry into <code>~/.claude/settings.json</code> and keep other settings. Declare the URL explicitly so Claude reads the catalog as JSON.</p>
+<pre><code>{
+  "extraKnownMarketplaces": {
+    "ape": {
+      "source": {
+        "source": "url",
+        "url": "https://github.com/ekstremedia/ape/releases/latest/download/marketplace.json"
+      },
+      "autoUpdate": true
+    }
+  }
+}</code></pre>
+<pre><code>CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude --setting-sources user -p /usage
+claude plugin install ape@ape</code></pre>
+<p>Manage <a href="https://code.claude.com/docs/en/plugins/install">automatic updates</a> in Claude’s plugin marketplace settings.</p>
+</details>
 <p><strong>Codex plugin.</strong> Replace the extracted marketplace at the registered path, then repeat <code>codex plugin add ape@ape</code>. <strong>Antigravity plugin.</strong> Repeat the install command with the new folder.</p>
 <p><strong>CLI.</strong> Updates fast-forward a clean Ape checkout and refresh the selected installation. They preserve edited files and refuse downgrades. Use one channel per checkout.</p>
 <pre><code>ape update --check      # show the published stable version

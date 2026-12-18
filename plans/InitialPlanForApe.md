@@ -251,6 +251,10 @@ Compare the output in CI, allowing plugin paths and namespacing to differ.
   installed the local marketplace plugin. agy 1.6.0 validated and installed
   three skills and six agents. These checks cover packaging. Full plugin
   execution, review isolation and the Claude fork still need live validation.
+- Downloaded preview-9 and checked all seven ZIPs against the local build.
+  Claude reported a cache miss when registering a loose JSON file. A catalog
+  directory and an explicit URL source both loaded the plugin after restart.
+  Checked the CLI fast-forward and project auto-update with a mock coding client.
 
 ## Deviations and declined findings
 
