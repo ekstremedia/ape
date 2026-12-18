@@ -16,7 +16,7 @@
 <h1>Using ape</h1>
 <p><a href="#install">Install</a> · <a href="#updates">Updates</a> · <a href="#models">Models</a> · <a href="#launcher">CLI</a> · <a href="#recovery">Resume work</a> · <a href="#help">Troubleshooting</a></p>
 <h2 id="install">Choose an installation</h2>
-<p>Use one method per client. Each <a href="https://github.com/ekstremedia/ape/releases">release</a> builds the same workflow, default roles and helper scripts for all methods. Choose a version tag for stability or a preview for a tested build of main.</p>
+<p>Use one method per client. Each <a href="https://github.com/ekstremedia/ape/releases">release</a> builds the same workflow, default roles and helper scripts for all methods. Start with <a href="https://github.com/ekstremedia/ape/releases/latest">the latest release</a>. Numbered previews track main.</p>
 <h3>Manual download</h3>
 <p>Choose <code>ape-all.zip</code> or one of <code>ape-claude.zip</code>, <code>ape-codex.zip</code> and <code>ape-agy.zip</code>. Extract it into an empty folder. Copy one of the two trees, including hidden directories. Skip whole skill folders that already exist. Otherwise a policy file could change how an existing command runs. Use these commands for a clean install.</p>
 <pre><code>cp -Rn global/. "$HOME/"           # all projects
@@ -40,7 +40,7 @@ codex plugin add ape@ape</code></pre>
 agy plugin install "$PWD/ape-agy"</code></pre>
 <p>Restart the client. Verify model selection and reviewer permissions before relying on plugins for unattended work.</p>
 <h3>Managed installation</h3>
-<p>The <a href="./#start">CLI option</a> clones main. To pin a release, add <code>--branch TAG</code> to the clone command and use the exact release tag. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
+<p>The <a href="./#start">CLI option</a> installs v0.1.0. Run <code>ape update</code> to get the next release. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
 <pre><code>~/.ape/src/ape install --local                 # all three in this project
 ~/.ape/src/ape install --agent codex           # only Codex
 ~/.ape/src/ape install --local --agent agy     # only Antigravity here</code></pre>
@@ -61,7 +61,7 @@ records under <code>.ape</code> so updates know which files belong to ape.</p>
 claude plugin marketplace update ape
 claude plugin update ape@ape</code></pre>
 <details>
-<summary>Automatic Claude plugin updates after the first stable release</summary>
+<summary>Automatic Claude plugin updates</summary>
 <p>For a fresh install, use a hosted marketplace in place of the local directory. Merge this entry into <code>~/.claude/settings.json</code> and keep other settings. Declare the URL explicitly so Claude reads the catalog as JSON.</p>
 <pre><code>{
   "extraKnownMarketplaces": {
@@ -80,11 +80,11 @@ claude plugin install ape@ape</code></pre>
 </details>
 <p><strong>Codex plugin.</strong> Replace the extracted marketplace at the registered path, then repeat <code>codex plugin add ape@ape</code>. <strong>Antigravity plugin.</strong> Repeat the install command with the new folder.</p>
 <p><strong>CLI.</strong> Updates fast-forward a clean Ape checkout and refresh the selected installation. They preserve edited files and refuse downgrades. Use one channel per checkout.</p>
-<pre><code>ape update --check      # show the published stable version
-ape update              # latest stable release
+<pre><code>ape update --check      # show the latest release
+ape update              # latest release
 ape update --preview    # latest passing main build
 ape update --offline    # current checkout</code></pre>
-<p>Before the first stable release, use <code>--preview</code>. For project installs, add <code>--local</code>. To opt into automatic project updates, set <code>APE_AUTO_UPDATE=stable</code> or <code>APE_AUTO_UPDATE=preview</code> in your shell. Only <code>ape plan</code> triggers the update. An active plan lock in the project stops it.</p>
+<p>For project installs, add <code>--local</code>. To opt into automatic project updates, set <code>APE_AUTO_UPDATE=stable</code> or <code>APE_AUTO_UPDATE=preview</code> in your shell. Only <code>ape plan</code> triggers the update. An active plan lock in the project stops it.</p>
 <p>Use the same <code>--local</code> flag for local maintenance. <code>ape uninstall</code>
 removes unchanged managed files. It leaves your plans, edited files, preferences
 and checkout in place.</p>
@@ -130,7 +130,7 @@ back to the executor. Never bypass the sandbox to enable a review.</p>
 <pre><code>/make-plan Login reject expired sessions</code></pre>
 <p>Open a fresh session for execution.</p>
 <pre><code>/execute-plan plans/Login.md</code></pre>
-<p>Use the interactive CLI with Gemini 4 Neon for planning and Carbon for execution.
+<p>Antigravity support is in preview. Use the interactive CLI with Gemini 4 Neon for planning and Carbon for execution.
 Doctor checks both IDs against <code>agy models</code>. If either is missing,
 choose available IDs and matching efforts in your config, then refresh.</p>
 <pre><code>[agy]

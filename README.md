@@ -6,19 +6,20 @@ your place between sessions.
 
 [Quick start](https://ekstremedia.github.io/ape/) · [Guide](https://ekstremedia.github.io/ape/guide.html) · [Model defaults](core/roles.toml)
 
-**Preview.** Review the plan before running it. Agents work in your checkout
-with your client's permissions. Keep a backup of uncommitted work.
+**v0.1.0** · Antigravity and plugins are in preview. Review the plan before
+running it. Agents work in your checkout with your client's permissions.
+Keep a backup of uncommitted work.
 
 ## Install once
 
 Use macOS or Linux, Git, Python 3.11+ and a signed-in coding client. Pick one method.
 
-- **Manual** · Download [ape-all.zip or a single client](https://github.com/ekstremedia/ape/releases). Copy the contents of `global/` to your home folder or `local/` to your project, including hidden directories. Skip existing skill folders and files.
+- **Manual** · Download [ape-all.zip or a single client](https://github.com/ekstremedia/ape/releases/latest). Copy the contents of `global/` to your home folder or `local/` to your project, including hidden directories. Skip existing skill folders and files.
 - **Plugin** · Follow the [client instructions](https://ekstremedia.github.io/ape/guide.html#plugins). Claude plugin commands start with `/ape:`.
-- **CLI** · Install from main and manage updates from the terminal.
+- **CLI** · Install v0.1.0 and manage updates from the terminal.
 
 ```sh
-git clone https://github.com/ekstremedia/ape.git ~/.ape/src
+git clone --branch v0.1.0 https://github.com/ekstremedia/ape.git ~/.ape/src
 ~/.ape/src/ape install
 ```
 
@@ -68,7 +69,7 @@ ape execute plans/Login.md --agent codex
 
 ## Updates
 
-Finish active sessions first. For managed installs, use `ape update` for stable
+Finish active sessions first. For managed installs, use `ape update` for
 releases or `ape update --preview` for tested main builds. Add `--local` for a
 project install. See [updates](https://ekstremedia.github.io/ape/guide.html#updates)
 for manual downloads, plugins and opt-in automatic updates.
