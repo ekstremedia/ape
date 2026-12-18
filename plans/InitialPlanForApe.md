@@ -1,6 +1,6 @@
 # ape — Agent Plan and Execute
 
-A lightweight, model-agnostic workflow for Claude Code and Codex.
+A lightweight, model-agnostic workflow for Claude Code and Codex. Google Antigravity support is planned in phase 11.
 
 ## Plan metadata
 
@@ -8,7 +8,7 @@ A lightweight, model-agnostic workflow for Claude Code and Codex.
 - **Branch:** main
 - **Planning date:** 2026-12-18
 - **Goal:** Plan with a strong model, delegate execution to smaller models and resume across clients.
-- **User-visible success criteria:** Complete multi-phase work in a fresh interactive session with visible progress. Interrupt it and safely continue in either client.
+- **User-visible success criteria:** Complete multi-phase work in a fresh interactive session with visible progress. Interrupt it and safely continue in another supported client.
 - **Non-goals:** Changing the predecessor, automatic provider switching, a database, a hosted service or a background daemon.
 - **Constraints:** MIT, clean history, standard library Python, minimal shell. Keep native permissions and user customizations. Never silently change model.
 - **Global verification:** Run the offline test suite, build twice and compare outputs, check the website and complete the real-client scenarios in phase 10.
@@ -151,6 +151,47 @@ Before stable release, verify both clients on real multi-phase work. Observe mod
 | 0.3.0 | Installation, CLI and configuration |
 | 0.4.0 | Recovery and portable execution |
 | 1.0.0 | Validated dual-platform release with website |
+
+## Phase 11 — Google Antigravity and agy
+
+- [ ] Status: pending
+- **Risk:** high
+- **Suggested worker:** senior-implementer
+
+Add a Google Antigravity adapter for the app and its `agy` CLI. Prioritize a
+fresh interactive terminal session. Keep the shared plan format unchanged.
+
+### Proposed CLI
+
+```sh
+ape install --agent agy
+ape doctor --agent agy
+ape plan Login "Reject expired sessions" --agent agy
+ape execute plans/Login.md --agent agy
+ape resume plans/Login.md --agent agy
+```
+
+- Verify app and CLI skill discovery separately. Give Antigravity skills distinct
+  names so they can coexist with Codex in [the shared workspace skills directory](https://antigravity.google/docs/cli/gcli-migration/).
+  Test global and local install, refresh, update and uninstall. Preserve the existing
+  meaning of `--agent both` for Claude and Codex. Add `--agent all` for all three.
+- Resolve Gemini roles from `[agy]` using the existing configuration precedence.
+  Check available models and effort levels before selecting defaults. Validate
+  delegation, senior escalation and read-only review independently. Leave the
+  gate open if isolation cannot be enforced.
+- Launch a fresh session with `agy --prompt-interactive`, `--model` and `--effort`.
+  Resume from Markdown rather than the most recent conversation. Keep permission
+  prompts and progress visible. Provide the terminal handoff in the app when
+  native routing cannot be verified.
+
+### Acceptance checks
+
+Use fake clients in CI. In a disposable repository, plan in the app, execute
+with agy, interrupt mid-phase and resume with Claude Code or Codex. Test the
+reverse handoffs with uncommitted changes. Confirm no repeated work, correct
+model selection and independent review. Verify that removing agy leaves both
+other clients intact. Publish tested versions, limitations and a quick start
+on the website and in the README.
 
 ## Execution record
 
