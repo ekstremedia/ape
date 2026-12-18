@@ -20,6 +20,7 @@ PALETTE = {
     "peach": ("fab387", 216),
     "red": ("f38ba8", 210),
 }
+PLAN_EXAMPLE = 'ape plan Login "Add a login page"'
 CLIENTS = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity"}
 
 # Half blocks give us square pixels. Each pair of rows occupies one terminal line.
@@ -148,14 +149,18 @@ def welcome(scopes):
     print(command_row("/make-plan  /execute-plan", "Claude Code · Antigravity", width))
     print(command_row("$make-plan  $execute-plan", "Codex", width))
     print()
-    print("  " + heading("Optional launcher"))
-    goal = '"Reject expired sessions"' if width >= 42 else '"Fix login"'
-    for action, args in (
-        ("plan", "Login " + paint(goal, "peach")),
-        ("execute", "plans/Login.md"),
-        ("resume", "plans/Login.md"),
+    print("  " + heading("In your terminal (optional)"))
+    hint = "Name your plan, then describe what to build."
+    print(paint(textwrap.indent(textwrap.fill(hint, width - 2), "  "), "muted"))
+    example = (
+        PLAN_EXAMPLE if len(PLAN_EXAMPLE) + 2 <= width else 'ape plan Login "Add login"'
+    )
+    for command, description in (
+        (example, "Create plans/Login.md"),
+        ("ape execute plans/Login.md", "Start implementing the plan"),
+        ("ape resume plans/Login.md", "Pick up where you left off"),
     ):
-        print("  " + heading("ape") + " " + paint(action, "green") + " " + args)
+        print(command_row(command.ljust(len(example)), description, width))
     print()
     print(command_row("ape --help", "All commands", width))
 

@@ -42,6 +42,15 @@ class Welcome(unittest.TestCase):
             self.assertEqual(len(frame), 10)
             self.assertEqual({len(s) for s in frame}, {min(width - 1, 72)})
 
+    def test_launcher_explains_the_example(self):
+        for columns in (32, 36, 55, 65, 80):
+            text = terminal.plain(self.render(columns))
+            self.assertTrue(all(len(line) < columns for line in text.splitlines()))
+            self.assertIn("Create plans/Login.md", text)
+            self.assertIn("Start implementing the plan", text)
+            self.assertIn("Pick up where you left off", text)
+        self.assertIn('ape plan Login "Add a login page"', text)
+
     def test_compact_and_plain_output(self):
         narrow = self.render(36)
         self.assertIn("\x1b[38;5;", narrow)

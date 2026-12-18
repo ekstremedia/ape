@@ -70,7 +70,9 @@ def configure(sub, action):
         sub.add_argument(
             "target",
             metavar="NAME" if action == "plan" else "PLAN",
-            help="plan name" if action == "plan" else "path to a Markdown plan",
+            help="plan name without the .md extension"
+            if action == "plan"
+            else "path to a Markdown plan",
         )
 
     if action == "update":
@@ -89,7 +91,10 @@ def configure(sub, action):
     if action in ("plan", "execute", "resume"):
         sub.add_argument("--agent", choices=ADAPTERS, help="choose a coding client")
     if action == "plan":
-        sub.add_argument("goal", nargs="+", metavar="GOAL", help="describe the change")
+        sub.add_argument(
+            "goal", nargs="+", metavar="GOAL", help="what you want to build or change"
+        )
+        sub.epilog = f"To create plans/Login.md, run {terminal.PLAN_EXAMPLE}"
     elif action in ("execute", "resume"):
         sub.add_argument(
             "--interactive", action="store_true", help="ask about design decisions"

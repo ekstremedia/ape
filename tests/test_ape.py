@@ -130,6 +130,9 @@ class Installation(unittest.TestCase):
         for name in ("plan", "uninstall", "resume", "claim", "build"):
             self.assertIn(name, out)
         self.assertNotIn("{install,", out)
+        plan_help = " ".join(self.ape("plan", "--help").split())
+        self.assertIn('ape plan Login "Add a login page"', plan_help)
+        self.assertIn("plans/Login.md", plan_help)
         self.assertIn("--recover", self.ape("resume", "-h"))
         self.assertIn("usage:", self.ape("execute", fail=True))
         self.assertIn("invalid choice", self.ape("typo", fail=True))
