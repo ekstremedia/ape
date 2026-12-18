@@ -1,4 +1,4 @@
-# <img src="docs/ape.svg" alt="" width="40" align="absmiddle"> ape
+# <img src="docs/ape.svg" alt="" width="40" align="absmiddle"> Agent Plan and Execute
 
 Agent Plan and Execute for Claude Code, Codex and Google Antigravity.
 
