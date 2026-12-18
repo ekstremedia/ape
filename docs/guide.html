@@ -18,7 +18,7 @@
 <h2 id="install">Choose an installation</h2>
 <p>Use one method per client. Each <a href="https://github.com/ekstremedia/ape/releases">release</a> builds the same workflow, default roles and helper scripts for all methods. Choose a version tag for stability or a preview for a tested build of main.</p>
 <h3>Manual download</h3>
-<p>Choose <code>ape-all.zip</code> or one of <code>ape-claude.zip</code>, <code>ape-codex.zip</code> and <code>ape-agy.zip</code>. Extract it into an empty folder. Copy one of the two trees, including hidden directories. These commands skip existing files.</p>
+<p>Choose <code>ape-all.zip</code> or one of <code>ape-claude.zip</code>, <code>ape-codex.zip</code> and <code>ape-agy.zip</code>. Extract it into an empty folder. Copy one of the two trees, including hidden directories. Skip whole skill folders that already exist. Otherwise a policy file could change how an existing command runs. Use these commands for a clean install.</p>
 <pre><code>cp -Rn global/. "$HOME/"           # all projects
 cp -Rn local/. /path/to/project/   # one repository</code></pre>
 <p>Keep the original folder for comparison when updating or removing files. If you already have a command with the same name, use the <a href="#help">namespaced command</a>.</p>
@@ -47,7 +47,7 @@ agy plugin install "$PWD/ape-agy"</code></pre>
 <p>Choose <code>claude</code>, <code>codex</code> or <code>agy</code> for one client.
 <code>--agent both</code> still selects Claude Code and Codex.
 Updating or uninstalling only affects previously installed adapters in that scope.</p>
-<p>Restart the client after installing. Codex may require you to trust the project
+<p>Restart the client after installing. Codex and the Antigravity app may require project trust
 before loading local agents. Review project configuration first.</p>
 <p>Global Claude Code and Codex skills live under <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
 Agents live in <code>~/.claude/agents</code> and <code>~/.codex/agents</code>.
@@ -112,7 +112,10 @@ mode to plan. Clear the conversation, select Sonnet at medium effort and execute
 /execute-plan plans/Login.md</code></pre>
 <p>Alternatively try <code>/run-plan plans/Login.md</code> from the planning
 session. This experimental fork uses a dedicated orchestrator. Use foreground
-execution if the fork lacks progress or you need to steer it.</p>
+execution if you need to steer it.</p>
+<p>The Claude plugin includes a run log. If a fresh local install runs quietly,
+inspect the hook first, then load it explicitly from the project root.</p>
+<pre><code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude --plugin-dir .claude/skills/ape:run-plan</code></pre>
 <h3>Codex</h3>
 <p>Use <code>$make-plan</code> with Astra, then <code>$execute-plan</code> in a
 fresh Sol session. <code>$run-plan</code> shows the native handoff. On clients
@@ -135,7 +138,7 @@ planner = ["gemini-4-neon-high", "high"]
 orchestrator = ["gemini-4-carbon-medium", "medium"]
 reviewer = ["pro", "native"]</code></pre>
 <p>Workers use Antigravity’s <a href="https://antigravity.google/docs/subagents/">native tiers</a>
-(<code>flash</code>, <code>inherit</code> or <code>pro</code>). Antigravity controls their effort.
+(<code>flash_lite</code>, <code>flash</code>, <code>inherit</code> or <code>pro</code>). Antigravity controls their effort.
 Reviewers request only file reading and messaging. Keep the gate open if they cannot run or have write access.</p>
 <p>For the app, restart after installation and look for <code>/make-plan</code>,
 <code>/execute-plan</code> and <code>/run-plan</code>.
@@ -143,7 +146,7 @@ The last command prints the native handoff. The <a href="https://antigravity.goo
 are <code>~/.gemini/config/</code> globally and <code>.agents/</code> locally,
 each with <code>skills/</code> and <code>agents/</code> underneath.</p>
 <p><strong>Preview limits.</strong> Tested model discovery and the handoff command
-on agy 1.5.32 and the short handoff on 1.6.0. Print mode on 1.5.32 denied a subagent request that needed approval.
+on agy 1.5.32 and the short handoff on 1.6.0. Print mode can deny a subagent request and still exit successfully. An empty review leaves the phase open.
 Use an interactive session. App discovery and full cross-client execution still need validation.</p>
 
 <h2 id="launcher">Optional terminal launcher</h2>
@@ -164,8 +167,10 @@ decisions in the plan before moving on.</p>
 <pre><code>ape resume plans/Login.md --agent codex</code></pre>
 <p>End the previous session first. Use the same working tree so the new client can
 inspect partial changes. Both workflows lock the plan during execution.
+Ape writes temporary review diffs under <code>.ape/reviews/</code>. Keep them out of commits.
 After a crash, verify that no executor is running before using
-<code>ape unlock plans/Login.md</code>.</p>
+<code>ape unlock plans/Login.md</code>. Without the CLI, remove only the
+<code>.ape-*.lock</code> file named in the error.</p>
 <p><code>--recover</code> watches the plan for progress. It warns after 30 quiet minutes
 and can start up to two fresh sessions after a failed exit with a changed,
 unfinished checkpoint. A blocked phase or an interrupt stops retries.
@@ -174,10 +179,10 @@ Resume manually after closing a session normally.</p>
 <h2 id="help">Troubleshooting</h2>
 <p><strong>Missing command?</strong> Restart the client after installation.
 The installer preserves existing commands. If a short name is taken, use
-the matching namespaced command instead.</p>
-<pre><code>Claude Code    /ape:plan      /ape:execute      /ape:run
-Codex          $ape-plan      $ape-execute      $ape-run
-Antigravity    /ape-agy-plan  /ape-agy-execute  /ape-agy-run</code></pre>
+the matching namespaced command instead. Managed upgrades keep earlier aliases.</p>
+<pre><code>Claude Code    /ape:make-plan      /ape:execute-plan      /ape:run-plan
+Codex          $ape-make-plan      $ape-execute-plan      $ape-run-plan
+Antigravity    /ape-agy-make-plan  /ape-agy-execute-plan  /ape-agy-run-plan</code></pre>
 <p>Use <code>~/.ape/src/ape doctor</code> to compare installed files with configured roles.
 It cannot verify subscription access or prove that a worker used a model.</p>
 <p><strong>Customized file?</strong> Back it up, compare with the output of
@@ -186,6 +191,7 @@ Put model changes in config.toml so the next update keeps them.</p>
 <p><strong>Unexpected model?</strong> Stop and check the role settings.
 For Claude, run <code>python3 ~/.ape/src/scripts/verify-models.py</code> to
 inspect recent local transcript data. Review any output before sharing it.</p>
+<p class="hint">Codex Astra High, Claude Fable High and Antigravity Carbon High reviewed Ape and agreed on its design.</p>
 </main>
 <footer><a href="./">Home</a><a href="https://github.com/ekstremedia/ape/issues">Report an issue</a></footer>
 </body>

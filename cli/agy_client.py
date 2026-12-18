@@ -9,9 +9,9 @@ EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 def validate(role, pair):
     model, effort = pair
     if role not in SESSIONS:
-        if model not in ("inherit", "pro", "flash") or effort != "native":
+        if model not in ("inherit", "pro", "flash", "flash_lite") or effort != "native":
             raise ValueError(
-                f"agy.{role}: use inherit, pro or flash with native effort"
+                f"agy.{role}: use inherit, pro, flash or flash_lite with native effort"
             )
         return
     suffix = model.split("-")[-1]

@@ -25,7 +25,7 @@ once per record. The same `.meta.json` carries `requestShape`, which says
 whether the worker ran in the foreground or the background; a backgrounded
 worker of ours is reported, because its completion is what drops the pin.
 
-A forked skill (`context: fork`, which is how `/ape:run` starts its
+A forked skill (`context: fork`, which is how `/ape:run-plan` starts its
 orchestrator) leaves no `command_permissions` record: the main transcript holds
 the typed command and the fork's report, and nothing in between. Its run is a
 subagent transcript whose first user record is the skill's text, so that is
@@ -62,6 +62,7 @@ FORKED_SKILL_PREFIX = "Base directory for this skill: "
 # with nothing withheld.
 FORKED_ORCHESTRATORS = {
     "run-plan": ("plan-orchestrator", "ape-orchestrator"),
+    "ape:run-plan": ("ape-orchestrator",),
     "ape:run": ("ape-orchestrator",),
 }
 # Search agents that inherit the session model — using one for breadth-first

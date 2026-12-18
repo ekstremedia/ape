@@ -39,30 +39,56 @@ def read_record(base, client):
     return owned
 
 
+def installed_hash(base, name):
+    path = base / name
+    if path.is_symlink() or path.resolve() != base.resolve() / name:
+        raise ValueError(f"unsafe destination: {path}")
+    return digest(path.read_text()) if path.exists() else None
+
+
 def resolve_shortcuts(base, client, files, owned, shared, action, removing_peer):
-    """Keep existing commands and point handoffs at the available names."""
+    """Treat each shortcut and its invocation policy as one unit."""
     replacements = {}
     sigil = "$" if client == "codex" else "/"
-    for name in list(files):
-        path = base / name
-        alias = path.parent.name
-        if path.name != "SKILL.md" or alias not in SHORTCUTS.values():
-            continue
+    for name in [path for path in files if path.endswith("/SKILL.md")]:
+        folder = Path(name).parent
+        alias = folder.name
+        policy = str(folder / "agents/openai.yaml")
+        group = [name] + ([policy] if policy in files else [])
         if action == "uninstall":
-            if name in shared and not removing_peer:
-                del files[name]
+            if not removing_peer:
+                for item in group:
+                    if item in shared:
+                        del files[item]
             continue
-        if name in shared:
-            owned.setdefault(name, shared[name])
+        for item in group:
+            # The other client may have already upgraded this shared file.
+            if item in shared and (
+                item not in owned or installed_hash(base, item) == shared[item]
+            ):
+                owned[item] = shared[item]
+        shortcut = alias in SHORTCUTS.values()
         legacy = base / ".claude/commands" / (alias + ".md")
-        if name not in owned and (
-            path.exists()
-            or path.is_symlink()
-            or (client == "claude" and legacy.exists())
-        ):
-            del files[name]
-            command = next(key for key, value in SHORTCUTS.items() if value == alias)
-            fallback = sigil + SKILL_PREFIX[client] + command
+        conflict = name not in owned and (
+            any(os.path.lexists(base / item) for item in group)
+            or (client == "claude" and os.path.lexists(legacy))
+        )
+        edited = name in owned and installed_hash(base, name) not in (None, owned[name])
+        foreign_policy = (
+            policy in files and policy not in owned and os.path.lexists(base / policy)
+        )
+        if foreign_policy and name in owned:
+            if action == "doctor":
+                raise ValueError(f"unmanaged invocation policy: {base / policy}")
+            print(paint("Check unmanaged invocation policy:", "peach"), base / policy)
+            del files[policy]
+        if edited and policy in files and not (base / policy).exists():
+            del files[policy]
+        if shortcut and (conflict or edited or foreign_policy):
+            if conflict:
+                for item in group:
+                    del files[item]
+            fallback = sigil + SKILL_PREFIX[client] + alias
             replacements[sigil + alias] = fallback
             print(
                 paint("Keep existing command:", "peach"), sigil + alias, "→", fallback
@@ -79,7 +105,7 @@ def changes(base, client, roles, action, clients):
     previous = read_record(base, client)
     owned = previous.copy()
     local = base != Path.home()
-    files = render(client, roles, global_install=not local)
+    files = render(client, roles, global_install=not local, previous=previous)
     peer = {"codex": "agy", "agy": "codex"}.get(client) if local else None
     shared = read_record(base, peer) if peer else {}
 
@@ -90,9 +116,7 @@ def changes(base, client, roles, action, clients):
     removing = action == "uninstall"
     for name, contents in files.items():
         path = base / name
-        if path.is_symlink() or not path.resolve().is_relative_to(base.resolve()):
-            raise ValueError(f"unsafe destination: {path}")
-        current = digest(path.read_text()) if path.exists() else None
+        current = installed_hash(base, name)
         if current and name not in owned:
             if not removing:
                 problems.append(f"unmanaged file: {path}")
@@ -121,6 +145,23 @@ def changes(base, client, roles, action, clients):
         ops.append((record, None))
     elif not removing and updated != previous:
         ops.append((record, json.dumps(updated, sort_keys=True, indent=2) + "\n"))
+    if shared and peer not in clients and not removing:
+        # The peer must retain shared shortcuts if this client is removed first.
+        synced = shared.copy()
+        for alias in SHORTCUTS.values():
+            prefix = f".agents/skills/{alias}/"
+            skill = prefix + "SKILL.md"
+            if skill in shared and skill in updated:
+                for item in (skill, prefix + "agents/openai.yaml"):
+                    if item in updated:
+                        synced[item] = updated[item]
+        if synced != shared:
+            ops.append(
+                (
+                    manifest(base, peer),
+                    json.dumps(synced, sort_keys=True, indent=2) + "\n",
+                )
+            )
     return ops
 
 

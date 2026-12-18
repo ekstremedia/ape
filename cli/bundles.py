@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from render import DEFAULTS, ROOT, SHORTCUTS, render, shortcut, skill
+from render import CODEX_POLICY, DEFAULTS, ROOT, SHORTCUTS, render, shortcut, skill
 
 REPO = "https://github.com/ekstremedia/ape"
 AUTHOR = {"name": "ekstremedia", "url": "https://github.com/ekstremedia"}
@@ -58,7 +58,9 @@ def plugin(client, version):
     # Codex uses the worker instructions embedded in the skill when the
     # plugin host cannot register TOML agents. Keep the role files too.
     for path, body in render(client, roles, global_install=True).items():
-        if "/agents/" in path:
+        if "/hooks/" in path:
+            files["hooks/" + Path(path).name] = body
+        if "/agents/" in path and "/skills/" not in path:
             files["agents/" + Path(path).name] = body
         if "/scripts/" in path:
             files["skills/execute-plan/scripts/" + Path(path).name] = body
@@ -76,8 +78,8 @@ def plugin(client, version):
                 body = body.replace("ape-" + role, "ape:ape-" + role)
             for target in SHORTCUTS.values():
                 body = body.replace("/" + target + " ", "/ape:" + target + " ")
-        elif action == "execute":
-            body += "\nReplace <skill-dir> with the absolute directory of this SKILL.md. Run from the repository root.\n"
+        elif client == "codex":
+            files[f"skills/{name}/agents/openai.yaml"] = CODEX_POLICY
         files[f"skills/{name}/SKILL.md"] = body
 
     if client == "codex":

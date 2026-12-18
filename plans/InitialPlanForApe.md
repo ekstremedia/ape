@@ -200,6 +200,8 @@ on the website and in the README.
   three slash commands on agy 1.5.32. The interactive launcher showed Carbon
   at medium effort. Print mode requested approval for the
   reviewer and returned no findings payload. Treat that as an incomplete review.
+- On agy 1.6.0, a print-mode research request was denied despite a successful
+  process exit. The planner must be able to locate files itself.
 - Pending live checks include app discovery, worker escalation, read-only enforcement
   and resuming real partial changes in both directions.
 
@@ -222,7 +224,10 @@ The stable release remains open. Recheck these results when updating either clie
 - The published site matched the source. The client switch updated the examples
   at viewport widths from 320 to 1050 pixels.
 - Still to verify before stable release: sustained interactive use, real compaction,
-  escalation, restart after client failure and the forked run log on current clients.
+  escalation, restart after client failure and automatic hook loading in a trusted project.
+- Claude Code 2.1.352 ran a read-only fork with a quoted plan path. The plugin
+  logged the full title alongside the predecessor plugin. A local install logged
+  only with explicit hook loading in the untrusted print-mode checkout.
 
 ### Native commands
 
@@ -245,12 +250,12 @@ Compare the output in CI, allowing plugin paths and namespacing to differ.
   tag a reviewed commit with `vMAJOR.MINOR.PATCH` and push that tag. The checks
   must pass again before publication. Verify the release assets against
   `SHA256SUMS` and test the three installation methods in a disposable home.
-- Run `python3 cli/bundles.py preview-1 dist/packages` to preview the assets.
+- Use Python 3.11+ for `python3 cli/bundles.py preview-1 dist/packages`.
   Only publish from Actions. Never commit generated downloads.
 - Claude Code 2.1.352 validated the marketplace and plugin. Codex CLI 0.179.0
   installed the local marketplace plugin. agy 1.6.0 validated and installed
   three skills and six agents. These checks cover packaging. Full plugin
-  execution, review isolation and the Claude fork still need live validation.
+  execution and review isolation still need live validation.
 - Downloaded preview-9 and checked all seven ZIPs against the local build.
   Claude reported a cache miss when registering a loose JSON file. A catalog
   directory and an explicit URL source both loaded the plugin after restart.

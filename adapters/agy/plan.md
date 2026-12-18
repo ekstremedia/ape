@@ -1,6 +1,8 @@
-Use this skill only for Antigravity. Expect {{model}} at {{effort}}.
-Delegate research with invoke_subagent in the current workspace.
-Use ape-agy-researcher and supply the relevant file paths. If named
-agents are unavailable, stop and suggest the agy CLI.
+Expect {{model}} at {{effort}}.
+For discovery, use the built-in research agent with Model="flash" only
+when its read-only search tools are confirmed. Otherwise locate paths yourself.
+Use invoke_subagent with Workspace="inherit". Give ape-agy-researcher
+the exact files to read. If named agents are unavailable, check workspace
+trust and suggest the interactive agy CLI.
 After writing the plan, ask the user to open a fresh {{executor}} session
 and run /execute-plan <path>. Offer /run-plan for handoff instructions.

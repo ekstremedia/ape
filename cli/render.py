@@ -17,6 +17,7 @@ ADAPTERS = {
 }
 SKILL_PREFIX = {"claude": "ape:", "codex": "ape-", "agy": "ape-agy-"}
 SHORTCUTS = {"plan": "make-plan", "execute": "execute-plan", "run": "run-plan"}
+CODEX_POLICY = "policy:\n  allow_implicit_invocation: false\n"
 DESCRIPTIONS = {
     "plan": "Research a change and save a portable ape plan.",
     "execute": "Execute or resume an ape plan with delegated workers.",
@@ -121,10 +122,15 @@ def skill(client, action, roles, helper):
     adapter = ADAPTERS[client]
     model, effort = roles["planner" if action == "plan" else "orchestrator"]
     claude = client == "claude"
-    name = SKILL_PREFIX[client] + action
-    header = f"name: {name}\ndescription: {DESCRIPTIONS[action]}"
+    name = SKILL_PREFIX[client] + SHORTCUTS[action]
+    description = DESCRIPTIONS[action]
+    if not claude:
+        host = "Codex" if client == "codex" else "Antigravity"
+        description += f" {host} only."
+    # Antigravity also discovers Codex's .agents/skills at both scopes.
+    header = f"name: {name}\ndescription: {description}\ndisable-model-invocation: true"
     if claude:
-        header += f"\ndisable-model-invocation: true\nmodel: {model}\neffort: {effort}"
+        header += f"\nmodel: {model}\neffort: {effort}"
         if action == "run":
             header += "\ncontext: fork\nagent: ape-orchestrator\nbackground: false"
     content = (adapter / f"{action}.md").read_text().strip()
@@ -146,9 +152,14 @@ def skill(client, action, roles, helper):
         if action == "run":
             content += "\n\n" + (adapter / "execute.md").read_text().strip()
         if claude:
-            content += "\n\nPlan and run instructions: $ARGUMENTS"
+            content += "\n\nRun: $ARGUMENTS"
         execution = read("execution").replace("{{review}}", read("review"))
         content += "\n\n" + execution.replace("{{recovery}}", read("recovery"))
+    if "<skill-dir>" in helper and action == "execute":
+        content = (
+            "Replace <skill-dir> with the absolute directory of this SKILL.md. Run from the repository root.\n\n"
+            + content
+        )
     content = content.replace("{{helper}}", helper).replace(
         "{{reviewer}}", " ".join(roles["reviewer"])
     )
@@ -157,33 +168,39 @@ def skill(client, action, roles, helper):
     if client == "agy":
         for role in roles:
             content = content.replace("ape-" + role, "ape-agy-" + role)
-        header += " Use only with Antigravity."
+    if not claude:
+        content = (
+            f"Outside {host}, stop and request the correct Ape adapter.\n\n" + content
+        )
     return f"---\n{header}\n---\n\n{content}\n"
 
 
-def shortcut(client, action, source, *, shared):
+def shortcut(client, action, source, *, shared, global_install=False):
     name = SHORTCUTS[action]
     if not shared:
         # Claude needs the original model, effort and fork frontmatter.
         return source.replace(
-            f"name: {SKILL_PREFIX[client]}{action}\n", f"name: {name}\n", 1
+            f"name: {SKILL_PREFIX[client]}{name}\n", f"name: {name}\n", 1
         )
-    # Local Codex and Antigravity skills share one directory. Resolve the
-    # platform at invocation so either adapter can be removed independently.
+    # Antigravity also scans ~/.agents, below its own global config.
+    codex = "~/.agents/skills/" if global_install else ".agents/skills/"
+    agy = "~/.gemini/config/skills/" if global_install else codex
     return f"""---
 name: {name}
 description: {DESCRIPTIONS[action]}
+disable-model-invocation: true
 ---
 
-Read the sibling skill for the current client, relative to this SKILL.md.
-In Codex use `../ape-{action}/SKILL.md`. In Antigravity use
-`../ape-agy-{action}/SKILL.md`. Apply its full procedure to the original
-arguments. If that file is missing, stop and report the missing adapter.
-Do not delegate to another client.
+Read the skill for the current client. Resolve project paths from the repository root.
+In Codex use `{codex}ape-{name}/SKILL.md`. In Antigravity use
+`{agy}ape-agy-{name}/SKILL.md`. Apply its full procedure to the original
+arguments. During an upgrade, if the file is missing, try the same client's
+previous filename (replace "{name}/" with "{action}/"). If that is missing, stop
+and report the missing adapter. Do not delegate to another client.
 """
 
 
-def render(client, roles, *, global_install=False):
+def render(client, roles, *, global_install=False, previous=()):
     files = {}
     claude = client == "claude"
     agy_root = ".gemini/config" if global_install else ".agents"
@@ -197,23 +214,57 @@ def render(client, roles, *, global_install=False):
         files[f"{directory}/agents/ape-{role}.{suffix}"] = agent(client, role, pair)
     directory = {"claude": ".claude", "codex": ".agents", "agy": agy_root}[client]
     prefix = f"{directory}/skills/{SKILL_PREFIX[client]}"
-    scripts = f"{prefix}execute/scripts"
-    files[f"{scripts}/native.py"] = (ROOT / "cli/native.py").read_text()
+    # Keep supporting edited commands that refer to their original helpers.
+    scripts = f"{prefix}execute-plan/scripts"
+    helpers = {"native.py": (ROOT / "cli/native.py").read_text()}
     if client == "codex":
-        files[f"{scripts}/reviewer.md"] = read("reviewer") + "\n"
+        helpers["reviewer.md"] = read("reviewer") + "\n"
+    for filename, body_text in helpers.items():
+        files[f"{scripts}/{filename}"] = body_text
+        original = f"{prefix}execute/scripts/{filename}"
+        if original in previous:
+            files[original] = body_text
     root = "$HOME/" if global_install else ""
     helper = f'python3 "{root}{scripts}/native.py"'
     for action, name in SHORTCUTS.items():
         source = skill(client, action, roles, helper)
-        files[f"{prefix}{action}/SKILL.md"] = source
+        if action == "plan" or (action == "run" and not claude):
+            sigil = "$" if client == "codex" else "/"
+            fallback = sigil + SKILL_PREFIX[client]
+            source += f"\nIf the short execution command belongs to another workflow, use {fallback}execute-plan <path>.\n"
+            if action == "plan":
+                source += (
+                    f"For a handoff command conflict, use {fallback}run-plan <path>.\n"
+                )
+        files[f"{prefix}{name}/SKILL.md"] = source
+        # Preserve old commands only for users who had them installed.
+        legacy = f"{prefix}{action}/SKILL.md"
+        if legacy in previous:
+            files[legacy] = source.replace(
+                f"name: {SKILL_PREFIX[client]}{name}\n",
+                f"name: {SKILL_PREFIX[client]}{action}\n",
+                1,
+            )
         files[f"{directory}/skills/{name}/SKILL.md"] = shortcut(
-            client, action, source, shared=directory == ".agents" and not global_install
+            client,
+            action,
+            source,
+            shared=directory == ".agents",
+            global_install=global_install,
         )
     if claude:
+        # Register one log module, including after an upgrade.
+        folder = "run" if f"{prefix}run/hooks/register.ts" in previous else "run-plan"
         for item in (
             "hooks/hooks.json",
             "hooks/register.ts",
             ".claude-plugin/plugin.json",
         ):
-            files[f"{prefix}run/{item}"] = (ADAPTERS[client] / item).read_text()
+            files[f"{prefix}{folder}/{item}"] = (ADAPTERS[client] / item).read_text()
+    if directory == ".agents":
+        for path in list(files):
+            if path.endswith("/SKILL.md"):
+                files[path.removesuffix("SKILL.md") + "agents/openai.yaml"] = (
+                    CODEX_POLICY
+                )
     return files

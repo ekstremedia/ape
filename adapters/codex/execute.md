@@ -10,6 +10,7 @@ Close finished agents. Use follow-ups for corrections.
 {{workers}}
 
 For each review, run `{{helper}} review "<path>" {{reviewer}}` with the
-brief on stdin. It uses a fresh codex exec process in a read-only sandbox.
-On failure or empty output, checkpoint and report the full command to run
-in a terminal. Leave the gate open. Never weaken sandbox settings.
+evidence options and the brief on stdin. It builds the packet, runs a fresh
+codex exec process in a read-only sandbox and removes the packet. On a
+nonzero exit, checkpoint and report the full command to run in a terminal.
+Leave the gate open. Never weaken sandbox settings.

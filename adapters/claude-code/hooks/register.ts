@@ -1,4 +1,4 @@
-// The run log: what a /ape:run orchestrator and its workers do, told to the
+// The run log: what a /ape:run-plan orchestrator and its workers do, told to the
 // user while the run is going.
 //
 // A forked skill is a subagent, and the session's transcript gets nothing from
@@ -37,9 +37,9 @@
 
 import type { EngineInterface, Register, RenderElement, Timer } from 'claude-code'
 
-// How a run is recognised: the opening of the /ape:run skill's text, which is
-// the fork's first message. The rendering tests holds the two in step.
-const MARKER = 'You are the ORCHESTRATOR of a saved implementation plan'
+// How a run is recognised: the opening of the /ape:run-plan skill's text, which is
+// the fork's first message. The rendering tests hold the two in step.
+const MARKER = 'You are the orchestrator of a saved Ape plan'
 
 // The agent the skill names. A run is also recognised by it, which is what
 // picks a run up again after this module reloads in the middle of one.
@@ -102,6 +102,8 @@ type Phase = {
   title: string
   startedAt: number
   doneAt?: number
+  pending?: { id: string; findings: number; rulings: number }
+  reviewState?: 'incomplete' | 'pending' | 'verified'
   reviews: number
   findings: number
   rulings: number
@@ -207,7 +209,7 @@ const planName = (plan: string): string => (plan.split('/').at(-1) ?? plan).repl
 
 const where = (run: Run): string => (run.current > 0 ? `phase ${run.current} of ${run.total} · ` : '')
 
-const finished = (run: Run): Phase[] => [...run.phases.values()].filter(phase => phase.doneAt !== undefined)
+const finished = (run: Run): Phase[] => [...run.phases.values()].filter(phase => phase.n > 0 && phase.doneAt !== undefined)
 
 const note = (run: Run, text: string): void => {
   const phase = run.phases.get(run.current)
@@ -220,6 +222,8 @@ const note = (run: Run, text: string): void => {
 
 // The reviewed half of a finished phase's line.
 const reviewed = (phase: Phase): string => {
+  if (phase.reviewState === 'incomplete') return 'review incomplete'
+  if (phase.reviewState === 'pending') return 'review pending verification'
   if (phase.reviews === 0) {
     return 'not sent to ape-reviewer'
   }
@@ -262,7 +266,7 @@ const band = (run: Run): string[] => {
   const open = run.phases.get(run.current)
 
   if (open !== undefined && open.doneAt === undefined) {
-    rows.push(`▶ ${open.n} ${open.title} · ${span(run.seenAt - open.startedAt)} so far`)
+    rows.push(`▶ ${open.n || 'Final review'} ${open.title} · ${span(run.seenAt - open.startedAt)} so far`)
     open.notes.slice(-3).forEach(text => rows.push(`    ${text}`))
   }
 
@@ -291,9 +295,7 @@ const digest = (type: string, report: string[], phase: Phase | undefined): strin
   }
 
   if (phase !== undefined && type === REVIEWER) {
-    phase.reviews += 1
-    phase.findings += findings
-    phase.rulings += rulings
+    phase.pending = { id: report.at(-1)?.slice(-12) ?? '', findings, rulings }
   }
 
   return out.length > REPORT_LINES
@@ -367,7 +369,7 @@ function place(run: Run, description: string, now: number): void {
     return
   }
 
-  const n = Number(match[2])
+  const n = /^final/i.test(match[1] ?? '') ? 0 : Number(match[2])
 
   run.total = Number(match[3])
   run.current = n
@@ -400,16 +402,17 @@ async function adopt($: EngineInterface, state: State, agentId: string): Promise
   }
 
   const now = await $.clock.now()
+  const type = info.type.replace(/^ape:/, '')
   const parent = info.parentId === undefined ? undefined : state.followed.get(info.parentId)
   let entry: Followed | undefined
 
   if (parent?.role === 'orchestrator') {
-    entry = entryFor('worker', info.type, info.description, parent.run, now)
-  } else if (info.type === ORCHESTRATOR) {
+    entry = entryFor('worker', type, info.description, parent.run, now)
+  } else if (type === ORCHESTRATOR) {
     // A run already under way when this module loaded: follow it from here.
     const rows = await $.session.messages({ agentId, last: 1 })
 
-    entry = entryFor('orchestrator', info.type, info.description, agentId, now)
+    entry = entryFor('orchestrator', type, info.description, agentId, now)
     entry.cursor = Array.isArray(rows) ? rows.at(-1)?.uuid : undefined
     startRun($, state, agentId, info.description, now)
   }
@@ -531,7 +534,8 @@ async function showEdit($: EngineInterface, run: Run, path: string, before: stri
   if (phase !== undefined && phase.doneAt === undefined && added.some(line => /^\s*- \[x\]/i.test(line))) {
     phase.doneAt = await $.clock.now()
     run.seenAt = phase.doneAt
-    await say($, run, doneLine(run, phase), shownLines)
+    const summary = phase.n === 0 ? 'Integration · ' + reviewed(phase) : doneLine(run, phase)
+    await say($, run, summary, shownLines)
   } else {
     await say($, run, `wrote to ${path.split('/').slice(-2).join('/')}:`, shownLines)
   }
@@ -552,6 +556,22 @@ async function ownCommand(
   const found = hasCommitted ? COMMITTED.exec(result ?? '') : null
   const commit = found?.[1] ?? found?.[2]
   const phase = run.phases.get(run.current)
+
+  if (/\bnative\.py["']?\s+finish\b/.test(command)) {
+    const id = /^Verified evidence: ([a-f0-9]{12})$/m.exec(result ?? '')?.[1]
+    const verified = !hasFailed && phase?.reviewState === 'pending' && id !== undefined && phase.pending?.id === id
+    if (phase) {
+      if (verified && phase.pending) {
+        phase.reviews += 1
+        phase.findings += phase.pending.findings
+        phase.rulings += phase.pending.rulings
+      }
+      phase.pending = undefined
+      phase.reviewState = verified ? 'verified' : 'incomplete'
+    }
+    await say($, run, verified ? 'review evidence verified' : 'review incomplete')
+    return
+  }
 
   if (hasCommitted) {
     run.commits += 1
@@ -580,7 +600,8 @@ export const register: Register = on => {
     try {
       if (e.text.includes(MARKER) && !state.followed.has(e.agentId)) {
         const now = await $.clock.now()
-        const plan = /^Run: *(\S+)/m.exec(e.text)?.[1] ?? ''
+        const args = /^Run:[ \t]*(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))/m.exec(e.text)
+        const plan = args?.[1] ?? args?.[2] ?? args?.[3] ?? ''
         const run = startRun($, state, e.agentId, plan, now)
 
         state.followed.set(e.agentId, entryFor('orchestrator', ORCHESTRATOR, plan, e.agentId, now))
@@ -705,7 +726,15 @@ export const register: Register = on => {
         const now = await $.clock.now()
         const outcome = e.status === 'completed' ? 'back' : e.status
         const label = run.worker?.label ?? entry.type
-        const told = digest(entry.type, report, run.phases.get(run.current))
+        const phase = run.phases.get(run.current)
+        const incomplete = entry.type === REVIEWER && (
+          e.status !== 'completed' || !/^(No findings\.|\d+ findings?\b)/i.test(report[0] ?? '') ||
+          report.some(line => /^\s*(?:(?:no|\d+) findings?[.:].*)?\b(?:review (?:is )?incomplete|incomplete review)\b/i.test(line)) ||
+          !/^Evidence: [0-9a-f]{12}$/.test(report.at(-1) ?? '')
+        )
+        if (phase && entry.type === REVIEWER) phase.reviewState = incomplete ? 'incomplete' : 'pending'
+        const told = digest(entry.type, report, incomplete ? undefined : phase)
+        if (incomplete) told.unshift('review incomplete')
 
         run.worker = undefined
         await say($, run, `← ${label} ${outcome} after ${span(now - entry.startedAt)}`, told)
@@ -714,7 +743,8 @@ export const register: Register = on => {
       } else if (entry?.role === 'orchestrator' && run !== undefined) {
         await flush($, run)
         run.current = 0
-        await say($, run, `run ${e.status === 'completed' ? 'ended' : e.status} · ${finished(run).length} phases checked off, ${run.commits} commits · its report follows`)
+        const count = finished(run).length
+        await say($, run, `run ${e.status === 'completed' ? 'ended' : e.status} · ${count} phase${count === 1 ? '' : 's'} checked off, ${run.commits} commit${run.commits === 1 ? '' : 's'} · its report follows`)
         run.ticker?.cancel()
         $.ui.status(undefined)
 
@@ -743,7 +773,7 @@ export const register: Register = on => {
 
       if (run !== undefined && isTyped && e.command === undefined && e.isMeta !== true) {
         await say($, run, 'your message waits until the run ends: your session answers it then, on its own model')
-        $.ui.log('    the orchestrator cannot read it. For the run itself: /ape:run <plan-file> <instruction>, once this run is over')
+        $.ui.log('    the orchestrator cannot read it. For the run itself: /ape:run-plan <plan-file> <instruction>, once this run is over')
       }
     } catch {
       // The prompt goes on without its line.

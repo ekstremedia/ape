@@ -16,4 +16,6 @@ directory. A launcher-claim means the launcher owns the lock and releases it.
 Otherwise, before editing, run the helper with `claim "<path>"` once. Stop on
 failure. Save the token. Keep the same claim after compaction. Run the helper
 with `release "<path>" <token>` on completion or a clean stop. Never unlock
-another session.
+another session. Note the path and cleanup key of each evidence packet you create until
+`finish` removes it. After compaction finish only packets you noted. Leave
+other packets alone.

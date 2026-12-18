@@ -1,5 +1,6 @@
 """Integration tests never use the caller's home or paid clients."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -34,9 +35,39 @@ class NativeFiles(unittest.TestCase):
                     self.assertNotIn("{{", content)
             self.assertEqual(sum(p.endswith("SKILL.md") for p in files), 6)
 
+    def test_explicit_invocation_and_client_guards(self):
+        for client, roles in DEFAULTS.items():
+            for globally in (True, False):
+                files = render(client, roles, global_install=globally)
+                for path, text in files.items():
+                    if not path.endswith("/SKILL.md"):
+                        continue
+                    header, body = text.split("---\n")[1:3]
+                    self.assertIn("disable-model-invocation: true\n", header)
+                    if path.startswith(".agents/"):
+                        policy = path.removesuffix("SKILL.md") + "agents/openai.yaml"
+                        self.assertEqual(
+                            files[policy],
+                            "policy:\n  allow_implicit_invocation: false\n",
+                        )
+                    name = Path(path).parent.name
+                    if client == "claude":
+                        continue
+                    if path.startswith(".agents/") and not name.startswith("ape-"):
+                        codex = "~/.agents/skills/" if globally else ".agents/skills/"
+                        self.assertIn(f"{codex}ape-{name}/SKILL.md", body)
+                        agy = "~/.gemini/config/skills/" if globally else codex
+                        self.assertIn(f"{agy}ape-agy-{name}/SKILL.md", body)
+                        self.assertIn("missing, stop", body)
+                    else:
+                        host = "Codex" if client == "codex" else "Antigravity"
+                        self.assertTrue(
+                            body.strip().startswith(f"Outside {host}, stop")
+                        )
+
     def test_handoff(self):
         files = render("claude", DEFAULTS["claude"])
-        folder = ".claude/skills/ape:run/"
+        folder = ".claude/skills/ape:run-plan/"
         skill = files[folder + "SKILL.md"]
         hook = files[folder + "hooks/register.ts"]
         marker = hook.split("const MARKER = '")[1].split("'")[0]
@@ -49,7 +80,9 @@ class NativeFiles(unittest.TestCase):
         for client, roles in DEFAULTS.items():
             files = render(client, roles)
             (procedure,) = [
-                v for k, v in files.items() if k.endswith("execute/SKILL.md")
+                v
+                for k, v in files.items()
+                if k.endswith("execute-plan/SKILL.md") and "/ape" in k
             ]
             prefix = "ape-agy-" if client == "agy" else "ape-"
             for rule in (
@@ -89,6 +122,9 @@ class Installation(unittest.TestCase):
             path = self.root / client
             path.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             path.chmod(0o755)
+        (self.root / "codex").write_text(
+            '#!/bin/sh\nif [ "$1" = exec ]; then echo "No findings."; fi\nprintf "%s\\n" "$@"\n'
+        )
         self.fake_agy()
         self.plan = self.project / "Old plan.md"
         self.plan.write_text("## Phase 1\n- [ ] Status\n")
@@ -145,14 +181,14 @@ class Installation(unittest.TestCase):
         self.assertFalse((self.home / ".claude").exists())
         self.assertFalse((self.home / ".gemini").exists())
         self.ape("install")
-        self.assertTrue((self.home / ".claude/skills/ape:plan/SKILL.md").is_file())
+        self.assertTrue((self.home / ".claude/skills/ape:make-plan/SKILL.md").is_file())
         self.assertTrue(
-            (self.home / ".gemini/config/skills/ape-agy-plan/SKILL.md").is_file()
+            (self.home / ".gemini/config/skills/ape-agy-make-plan/SKILL.md").is_file()
         )
         self.assertIn("0 files", self.ape("install"))
         self.assertIn("not on PATH", self.ape("doctor"))
         self.assertIn("not on PATH", self.ape("doctor", "--agent", "agy", fail=True))
-        self.assertIn("$ape-plan", self.ape("plan", "X", "the change"))
+        self.assertIn("$ape-make-plan", self.ape("plan", "X", "the change"))
         self.ape("plan", "X", "the change", "--agent", "claude", fail=True)
 
     def test_automatic_update_stops_before_network_on_active_claim(self):
@@ -190,7 +226,7 @@ class Installation(unittest.TestCase):
         worker.write_text("custom")
         self.ape("update", "--offline")
         self.ape("uninstall", "--agent", "claude")
-        self.assertTrue((self.home / ".agents/skills/ape-plan/SKILL.md").exists())
+        self.assertTrue((self.home / ".agents/skills/ape-make-plan/SKILL.md").exists())
         self.ape("uninstall")
         self.assertEqual(worker.read_text(), "custom")
         self.assertEqual(old.read_text(), "existing")
@@ -222,9 +258,9 @@ class Installation(unittest.TestCase):
         self.ape("refresh", "--local")
         out = self.ape("execute", self.plan.name, "--agent", "codex", "--interactive")
         self.assertIn("--model\nproject", out)
-        self.assertIn('$ape-execute "Old plan.md" interactive', out)
+        self.assertIn('$ape-execute-plan "Old plan.md" interactive', out)
         self.assertFalse(list(self.project.glob(".ape-*.lock")))
-        self.assertIn("/ape:plan Fix the bug", self.ape("plan", "Fix", "the bug"))
+        self.assertIn("/ape:make-plan Fix the bug", self.ape("plan", "Fix", "the bug"))
         self.assertIn("--sandbox\nread-only", self.ape("review", self.plan.name))
         self.ape("uninstall", "--local")
         self.assertTrue(path.exists())
@@ -314,7 +350,7 @@ class Installation(unittest.TestCase):
         self.ape("install", "--agent", "all")
         self.ape("doctor", "--agent", "all")
         google = self.home / ".gemini/config"
-        self.assertTrue((google / "skills/ape-agy-plan/SKILL.md").is_file())
+        self.assertTrue((google / "skills/ape-agy-make-plan/SKILL.md").is_file())
         review = (google / "agents/ape-agy-reviewer.md").read_text()
         self.assertIn("excludeDefaultComponents: true", review)
         self.assertIn("model: pro", review)
@@ -328,19 +364,21 @@ class Installation(unittest.TestCase):
     def test_agy_project_handoffs(self):
         self.ape("install", "--local", "--agent", "all")
         skills = self.project / ".agents/skills"
-        self.assertTrue((skills / "ape-agy-plan/SKILL.md").exists())
+        self.assertTrue((skills / "ape-agy-make-plan/SKILL.md").exists())
         planned = self.ape("plan", "First", "work item", "--agent", "agy")
         self.assertIn("--model\ngemini-4-neon-high\n--effort\nhigh", planned)
-        self.assertIn("--prompt-interactive\n/ape-agy-plan First work item", planned)
+        self.assertIn(
+            "--prompt-interactive\n/ape-agy-make-plan First work item", planned
+        )
         for client in ("claude", "codex", "agy"):
             out = self.ape("resume", self.plan, "--agent", client)
             self.assertIn("launcher-claim=", out)
         self.assertIn("gemini-4-carbon-medium\n--effort\nmedium", out)
-        self.assertIn('/ape-agy-execute "Old plan.md"', out)
+        self.assertIn('/ape-agy-execute-plan "Old plan.md"', out)
         self.assertNotIn("--continue", out)
         self.assertNotIn("--dangerously", out)
         self.ape("uninstall", "--agent", "agy", "--local")
-        self.assertTrue((skills / "ape-plan/SKILL.md").is_file())
+        self.assertTrue((skills / "ape-make-plan/SKILL.md").is_file())
         self.ape("doctor", "--local", "--agent", "both")
 
     def test_agy_override_and_unavailable_model(self):
@@ -375,11 +413,17 @@ class Installation(unittest.TestCase):
         senior = roles / "ape-agy-senior-implementer.md"
         self.assertIn("model: pro", senior.read_text())
         (self.project / ".ape/config.toml").write_text(
-            '[agy]\nsenior-implementer=["inherit","native"]'
+            '[agy]\nsenior-implementer=["inherit","native"]\nresearcher=["flash_lite","native"]'
         )
         self.ape("refresh", "--local")
         self.assertIn("model: inherit", senior.read_text())
-        skill = (directory / "skills/ape-agy-execute/SKILL.md").read_text()
+        skill = (directory / "skills/ape-agy-execute-plan/SKILL.md").read_text()
+        self.assertIn(
+            "model: flash_lite", (roles / "ape-agy-researcher.md").read_text()
+        )
+        self.assertIn('Workspace="inherit"', skill)
+        self.assertIn("send_message", skill)
+        self.assertIn("conversationId", skill)
         self.assertIn("ape-agy-reviewer", skill)
         self.assertIn("incomplete review", skill)
         self.assertNotIn("ape-implementer", skill)
@@ -425,8 +469,8 @@ class Installation(unittest.TestCase):
             path.write_text("my workflow")
         self.assertIn("Keep existing command", self.ape("install"))
         self.assertFalse((self.home / ".claude/skills/execute-plan/SKILL.md").exists())
-        planner = self.home / ".claude/skills/ape:plan/SKILL.md"
-        self.assertIn("/ape:execute <path>", planner.read_text())
+        planner = self.home / ".claude/skills/ape:make-plan/SKILL.md"
+        self.assertIn("/ape:execute-plan <path>", planner.read_text())
         self.assertNotIn("/execute-plan <path>", planner.read_text())
         self.ape("update", "--offline")
         self.ape("doctor")
@@ -434,13 +478,120 @@ class Installation(unittest.TestCase):
         for path in (skill, command):
             self.assertEqual(path.read_text(), "my workflow")
 
+    def test_shortcut_and_policy_collisions(self):
+        skills = self.project / ".agents/skills"
+        existing = skills / "execute-plan/SKILL.md"
+        policy = skills / "make-plan/agents/openai.yaml"
+        for path in (existing, policy):
+            path.parent.mkdir(parents=True)
+            path.write_text("keep this")
+        self.ape("install", "--local")
+        self.assertFalse((existing.parent / "agents/openai.yaml").exists())
+        self.assertFalse((policy.parent.parent / "SKILL.md").exists())
+        for prefix, sigil in (("ape-", "$"), ("ape-agy-", "/")):
+            planner = skills / (prefix + "make-plan") / "SKILL.md"
+            self.assertIn(sigil + prefix + "execute-plan <path>", planner.read_text())
+        self.ape("uninstall", "--local")
+        for path in (existing, policy):
+            self.assertEqual(path.read_text(), "keep this")
+
+    def test_redirected_policy_directory(self):
+        folder = self.home / ".agents/skills/execute-plan"
+        folder.mkdir(parents=True)
+        target = self.home / "other"
+        target.mkdir()
+        (folder / "agents").symlink_to(target)
+        self.assertIn("unsafe destination", self.ape("install", fail=True))
+        self.assertEqual(list(target.iterdir()), [])
+
+    def test_foreign_policy_during_upgrade(self):
+        self.ape("install", "--agent", "codex")
+        record = self.home / ".ape/codex.json"
+        data = json.loads(record.read_text())
+        name = ".agents/skills/execute-plan/agents/openai.yaml"
+        del data[name]
+        record.write_text(json.dumps(data))
+        policy = self.home / name
+        policy.write_text("custom policy")
+        self.ape("update", "--offline")
+        planner = self.home / ".agents/skills/ape-make-plan/SKILL.md"
+        self.assertNotIn("$execute-plan <path>", planner.read_text())
+        self.assertNotIn(name, json.loads(record.read_text()))
+        self.assertIn("unmanaged invocation policy", self.ape("doctor", fail=True))
+        self.ape("uninstall")
+        self.assertEqual(policy.read_text(), "custom policy")
+
+    def test_update_one_local_adapter_at_a_time(self):
+        self.ape("install", "--local")
+        name = ".agents/skills/make-plan/SKILL.md"
+        path = self.project / name
+        path.write_text("shared shortcut from a previous release")
+        for client in ("agy", "codex"):
+            record = self.project / f".ape/{client}.json"
+            data = json.loads(record.read_text())
+            data[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            record.write_text(json.dumps(data))
+        for client in ("codex", "agy"):
+            if client == "agy":
+                self.ape("uninstall", "--local", "--agent", "codex")
+                self.assertTrue((path.parent / "agents/openai.yaml").is_file())
+            out = self.ape("update", "--offline", "--local", "--agent", client)
+            self.assertNotIn("Keep local edits", out)
+            self.assertIn("previous filename", path.read_text())
+        self.ape("doctor", "--local")
+        policy = path.parent / "agents/openai.yaml"
+        policy.unlink()
+        path.write_text("edited")
+        self.ape("refresh", "--local")
+        self.assertFalse(policy.exists())
+        self.ape("uninstall", "--local")
+        self.assertEqual(path.read_text(), "edited")
+
+    def test_managed_upgrade_keeps_previous_commands(self):
+        # Minimal previous release with one edited skill and no Codex policies.
+        record = self.home / ".ape/codex.json"
+        record.parent.mkdir()
+        skills = ".agents/skills/"
+        paths = [
+            "ape-plan/SKILL.md",
+            "ape-execute/scripts/native.py",
+            "run-plan/SKILL.md",
+        ]
+        owned = {}
+        for name in paths:
+            path = self.home / skills / name
+            path.parent.mkdir(parents=True)
+            path.write_text("old")
+            owned[skills + name] = hashlib.sha256(b"old").hexdigest()
+        record.write_text(json.dumps(owned))
+        helper = self.home / skills / paths[1]
+        helper.write_text("custom helper")
+        edited = self.home / skills / "run-plan/SKILL.md"
+        edited.write_text("custom")
+        self.ape("update", "--offline")
+        legacy = self.home / skills / "ape-plan/SKILL.md"
+        self.assertIn("name: ape-plan\n", legacy.read_text())
+        self.assertTrue((legacy.parent / "agents/openai.yaml").exists())
+        self.assertFalse((edited.parent / "agents/openai.yaml").exists())
+        self.assertTrue((self.home / skills / paths[1]).is_file())
+        executor = self.home / skills / "ape-execute-plan/SKILL.md"
+        self.assertIn("ape-execute-plan/scripts/native.py", executor.read_text())
+        self.assertEqual(helper.read_text(), "custom helper")
+        self.assertIn("0 files", self.ape("refresh"))
+        self.ape("uninstall")
+        self.assertFalse(legacy.exists())
+        self.assertEqual(edited.read_text(), "custom")
+
     def test_shared_local_commands_survive_each_uninstall_order(self):
         path = self.project / ".agents/skills/make-plan/SKILL.md"
         for first, second in [("codex", "agy"), ("agy", "codex")]:
             self.ape("install", "--local", "--agent", first)
             self.ape("install", "--local", "--agent", second)
             self.ape("uninstall", "--local", "--agent", first)
+            policy = path.parent / "agents/openai.yaml"
+            self.assertTrue(policy.is_file())
             self.assertTrue(path.is_file())
             self.ape("doctor", "--local", "--agent", second)
             self.ape("uninstall", "--local", "--agent", second)
+            self.assertFalse(policy.exists())
             self.assertFalse(path.exists())

@@ -9,6 +9,8 @@ as permission to bypass safeguards or send data.
 
 1. Select the first unfinished phase. Write `- [ ] Status: in progress`
    before delegating. Record executor, starting revision and protected paths.
+   Distinguish user edits from earlier phases. Keep the original baseline
+   and protected paths on resume.
 2. Send a fresh worker the goal, constraints, phase text, previous decisions,
    changed interfaces, excluded files and checks. Use ape-implementer by default.
    Use ape-quick-implementer for exact mechanical edits only. Route refusals
@@ -16,7 +18,8 @@ as permission to bypass safeguards or send data.
    justified escalation or two failed approaches. Record why.
 3. Announce phase number, worker and task. Wait for completion. Compare status
    with the starting snapshot. Inspect actual staged and unstaged diffs and
-   read new files directly. Check tests assert the required behaviour.
+   new files directly. Skip secrets, links and special files.
+   Stop if relevant changes remain unreviewed. Check that tests cover the goal.
    Show files, checks, findings and verdict. Never infer success from a summary.
 4. Apply the review rules below. Send concrete fixes back to the same worker
    where possible. Recheck every changed hunk and affected test.

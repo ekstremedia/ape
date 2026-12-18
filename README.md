@@ -13,7 +13,7 @@ with your client's permissions. Keep a backup of uncommitted work.
 
 Use macOS or Linux, Git, Python 3.11+ and a signed-in coding client. Pick one method.
 
-- **Manual** · Download [ape-all.zip or a single client](https://github.com/ekstremedia/ape/releases). Copy the contents of `global/` to your home folder or `local/` to your project, including hidden directories. Preserve existing files.
+- **Manual** · Download [ape-all.zip or a single client](https://github.com/ekstremedia/ape/releases). Copy the contents of `global/` to your home folder or `local/` to your project, including hidden directories. Skip existing skill folders and files.
 - **Plugin** · Follow the [client instructions](https://ekstremedia.github.io/ape/guide.html#plugins). Claude plugin commands start with `/ape:`.
 - **CLI** · Install from main and manage updates from the terminal.
 
@@ -76,6 +76,6 @@ for manual downloads, plugins and opt-in automatic updates.
 ## Development
 
 `./ape test` runs offline checks. `./ape build` renders the default installations
-under `dist/`. See [the founding plan](plans/InitialPlanForApe.md) for release criteria and publishing steps.
+under `dist/`. See the [release criteria](plans/InitialPlanForApe.md) and [hardening plan](plans/Hardening.md).
 
 Derived from [claude-code-plan-and-execution](https://github.com/ekstremedia/claude-code-plan-and-execution/tree/v0.7.0). [MIT](LICENSE).

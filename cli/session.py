@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from native import claim, plan_path, release
-from render import SKILL_PREFIX
+from render import SHORTCUTS, SKILL_PREFIX
 from terminal import heading, paint
 
 
@@ -82,14 +82,14 @@ def launch(args, client, roles, root):
     if planning:
         if not re.fullmatch(r"[\w-]+", args.target):
             raise ValueError("use a simple name, e.g. RefreshTokens")
-        prompt = f"{prefix}plan {args.target} {' '.join(args.goal)}"
+        prompt = f"{prefix}{SHORTCUTS['plan']} {args.target} {' '.join(args.goal)}"
         return subprocess.call(command(client, pair, prompt), env=env)
 
     plan = plan_path(args.target, root)
     token = claim(plan)
     try:
         mode = "interactive" if args.interactive else "autonomous"
-        prompt = f"{prefix}execute {json.dumps(str(plan.relative_to(root)))} {mode} launcher-claim={token}"
+        prompt = f"{prefix}{SHORTCUTS['execute']} {json.dumps(str(plan.relative_to(root)))} {mode} launcher-claim={token}"
         attempts = 3 if args.recover else 1
         for attempt in range(attempts):
             before = plan.read_bytes()

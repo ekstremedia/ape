@@ -9,7 +9,16 @@ from pathlib import Path
 
 import terminal
 from install import manage, manifest
-from native import claim, git, lock_path, plan_path, release, review
+from native import (
+    baseline,
+    claim,
+    evidence_options,
+    git,
+    lock_path,
+    plan_path,
+    release,
+    review,
+)
 from render import ADAPTERS, DEFAULTS, ROOT, config, read, render
 from session import launch
 
@@ -104,6 +113,8 @@ def configure(sub, action):
         )
     elif action == "release":
         sub.add_argument("token", help="token from ape claim")
+    elif action == "review":
+        evidence_options(sub, required=False)
 
 
 def installations(root):
@@ -220,7 +231,9 @@ def main():
         elif action == "unlock":
             lock_path(plan).unlink()
         else:
-            return review(plan, config(root)["codex"]["reviewer"], read("reviewer"))
+            pair = config(root)["codex"]["reviewer"]
+            base = baseline(plan, args)
+            return review(plan, pair, read("reviewer"), base, args.protected, root)
         return 0
     if action != "plan":
         args.target = str(plan_path(args.target, root))
@@ -249,6 +262,8 @@ def main():
         raise ValueError(
             f"project overrides require ape install --local --agent {client}"
         )
+    if client == "agy":
+        print("Checking Antigravity models…", flush=True)
     manage(installed[client], [client], roles, "doctor")
     return launch(args, client, roles[client], root)
 

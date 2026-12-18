@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -60,6 +61,51 @@ class Downloads(unittest.TestCase):
                             self.assertEqual(package.read(path), body.encode(), path)
                 self.assertEqual(set(package.namelist()), expected)
 
+    def test_manual_handoffs_when_shortcuts_are_taken(self):
+        with ZipFile(self.out / "ape-all.zip") as archive:
+            for scope in ("local", "global"):
+                for folder, prefix in (
+                    (".claude", "/ape:"),
+                    (".agents", "$ape-"),
+                    (".agents" if scope == "local" else ".gemini/config", "/ape-agy-"),
+                ):
+                    path = f"{scope}/{folder}/skills/{prefix[1:]}make-plan/SKILL.md"
+                    text = archive.read(path).decode()
+                    for action in ("execute-plan", "run-plan"):
+                        self.assertIn(f"{prefix}{action} <path>", text)
+
+    def test_claude_run_log(self):
+        direct = self.out / "local/.claude/skills/ape:run-plan"
+        plugin = self.out / "plugin"
+        with ZipFile(self.out / "ape-claude.zip") as archive:
+            archive.extractall(self.out)
+        with ZipFile(self.out / "ape-claude-plugin.zip") as archive:
+            archive.extractall(plugin)
+        for name in ("hooks/hooks.json", "hooks/register.ts"):
+            self.assertEqual((plugin / name).read_bytes(), (direct / name).read_bytes())
+        hook = (direct / "hooks/register.ts").read_text()
+        marker = hook.split("const MARKER = '")[1].split("'")[0]
+        self.assertIn("Ape", marker)
+        for root, skill, prefix in (
+            (direct, direct / "SKILL.md", ""),
+            (plugin, plugin / "skills/run-plan/SKILL.md", "ape:"),
+        ):
+            text = skill.read_text()
+            self.assertIn(marker, text)
+            self.assertIn("Run: $ARGUMENTS", text)
+            self.assertIn(f"agent: {prefix}ape-orchestrator", text)
+            self.assertIn(prefix + "ape-reviewer", text)
+            if (
+                shutil.which("node")
+                and subprocess.run(
+                    ["node", "-e", "process.exit(process.features.typescript ? 0 : 1)"],
+                    check=False,
+                ).returncode
+                == 0
+            ):
+                script = Path(__file__).with_name("run-log.mjs")
+                subprocess.run(["node", script, root, skill, prefix], check=True)
+
     def test_plugin_procedures_and_roles(self):
         for client, roles in DEFAULTS.items():
             files = render(client, roles, global_install=True)
@@ -73,8 +119,15 @@ class Downloads(unittest.TestCase):
                 self.assertEqual(
                     json.loads(package.read(prefix + metadata))["version"], "1.2.3"
                 )
+                if client == "codex":
+                    self.assertNotIn(prefix + "agents/openai.yaml", package.namelist())
+                    for name in SHORTCUTS.values():
+                        self.assertEqual(
+                            package.read(prefix + f"skills/{name}/agents/openai.yaml"),
+                            b"policy:\n  allow_implicit_invocation: false\n",
+                        )
                 for path, body in files.items():
-                    if "/agents/" in path:
+                    if "/agents/" in path and "/skills/" not in path:
                         self.assertEqual(
                             package.read(prefix + "agents/" + Path(path).name),
                             body.encode(),
@@ -91,6 +144,10 @@ class Downloads(unittest.TestCase):
                     if Path(path).parent.name not in SHORTCUTS.values():
                         continue
                     name = Path(path).parent.name
+                    if client == "codex":
+                        body = files[f".agents/skills/ape-{name}/SKILL.md"].replace(
+                            f"name: ape-{name}\n", f"name: {name}\n", 1
+                        )
                     actual = package.read(
                         prefix + "skills/" + name + "/SKILL.md"
                     ).decode()
@@ -103,7 +160,8 @@ class Downloads(unittest.TestCase):
                         )
                     # Installation paths and namespaces vary. Every other
                     # instruction including model bindings must be identical.
-                    actual = actual.split("\nReplace <skill-dir>")[0]
+                    actual = re.sub(r"Replace <skill-dir>[^\n]*\n\n", "", actual)
+                    body = body.split("\nIf the short execution command")[0]
                     for text in [actual, body]:
                         self.assertNotIn("ape install", text)
                     pattern = r'python3 "[^"]*scripts/native.py"'

@@ -8,12 +8,11 @@ rewrite those rows. This is that command. A row becomes:
 
     implementer · Phase 2: scan reader · edit app/Ai/ScanLineParser.php · 9 files changed · test-php ok · 41.2k tok · 12m
 
-Wire it up in the project's `.claude/settings.json`
-(`templates/settings.snippet.json` carries the entry):
+Optional for a checkout at ~/.ape/src. Add this entry to the project's `.claude/settings.json`.
 
     "subagentStatusLine": {
       "type": "command",
-      "command": "python3 \\"$CLAUDE_PROJECT_DIR/.claude/plan-and-execute/subagent-statusline.py\\""
+      "command": "python3 \\"$HOME/.ape/src/scripts/subagent-statusline.py\\""
     }
 
 How it works. Claude Code runs the command every few seconds while a worker is
@@ -45,8 +44,7 @@ import time
 # A file change made with these tools names its file in the call itself.
 EDIT_TOOLS = {"Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Write": "write"}
 
-# The test and check wrappers the worker agents are written against
-# (templates/bin/test-example.sh). Adapt if this project's are named otherwise.
+# Recognize project wrappers such as bin/test-python.
 CHECK_RE = re.compile(r"(?:^|[\s;&|(/])bin/((?:test|check)-[A-Za-z0-9_.-]+)")
 
 CACHE_VERSION = 2
