@@ -5,7 +5,9 @@ import json
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
+from agy_client import check_models
 from render import render
 
 
@@ -33,7 +35,7 @@ def changes(base, client, roles, action):
         isinstance(v, str) and len(v) == 64 for v in owned.values()
     ):
         raise ValueError(f"invalid installation record: {record}")
-    files = render(client, roles)
+    files = render(client, roles, global_install=base == Path.home())
     updated = {}
     ops = []
     problems = []
@@ -84,6 +86,8 @@ def manage(base, clients, roles, action):
     for client in clients:
         ops.extend(changes(base, client, roles[client], action))
     if action == "doctor":
+        if "agy" in clients:
+            check_models(roles["agy"])
         print(
             "OK: native files and executables match. Run a live check for model access."
         )

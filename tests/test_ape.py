@@ -51,10 +51,11 @@ class NativeFiles(unittest.TestCase):
             (procedure,) = [
                 v for k, v in files.items() if k.endswith("execute/SKILL.md")
             ]
+            prefix = "ape-agy-" if client == "agy" else "ape-"
             for rule in (
                 "legacy bare Status",
-                "ape-senior-implementer",
-                "ape-advisor",
+                prefix + "senior-implementer",
+                prefix + "advisor",
                 "blocked",
                 "staged and unstaged",
                 "fresh independent review",
@@ -87,6 +88,7 @@ class Installation(unittest.TestCase):
             path = self.root / client
             path.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             path.chmod(0o755)
+        self.fake_agy()
         self.plan = self.project / "Old plan.md"
         self.plan.write_text("## Phase 1\n- [ ] Status\n")
 
@@ -219,3 +221,88 @@ class Installation(unittest.TestCase):
             "run ape install",
             self.ape("resume", self.plan, "--agent", "codex", fail=True),
         )
+
+    def fake_agy(self, models="gemini-4-neon-high gemini-4-carbon-medium"):
+        (self.root / "agy").write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = models ]; then\n'
+            f'  for model in {models}; do printf "%s\\tGemini\\n" "$model"; done\n'
+            "  exit 0\nfi\n"
+            'printf "%s\\n" "$@"\n'
+        )
+
+    def test_agy_lifecycle(self):
+        self.ape("install", "--agent", "both")
+        self.assertFalse((self.home / ".gemini").exists())
+        self.ape("install", "--agent", "all")
+        self.ape("doctor", "--agent", "all")
+        google = self.home / ".gemini/config"
+        self.assertTrue((google / "skills/ape-agy-plan/SKILL.md").is_file())
+        review = (google / "agents/ape-agy-reviewer.md").read_text()
+        self.assertIn("excludeDefaultComponents: true", review)
+        self.assertIn("model: pro", review)
+        self.assertNotIn("run_command", review)
+        self.assertNotIn("write_file", review)
+        self.ape("update", "--agent", "agy")
+        self.ape("uninstall", "--agent", "agy")
+        self.ape("doctor", "--agent", "both")
+        self.assertFalse(list(google.rglob("*.md")))
+
+    def test_agy_project_handoffs(self):
+        self.ape("install", "--local", "--agent", "all")
+        skills = self.project / ".agents/skills"
+        self.assertTrue((skills / "ape-agy-plan/SKILL.md").exists())
+        planned = self.ape("plan", "First", "work item", "--agent", "agy")
+        self.assertIn("--model\ngemini-4-neon-high\n--effort\nhigh", planned)
+        self.assertIn("--prompt-interactive\n/ape-agy-plan First work item", planned)
+        for client in ("claude", "codex", "agy"):
+            out = self.ape("resume", self.plan, "--agent", client)
+            self.assertIn("launcher-claim=", out)
+        self.assertIn("gemini-4-carbon-medium\n--effort\nmedium", out)
+        self.assertIn('/ape-agy-execute "Old plan.md"', out)
+        self.assertNotIn("--continue", out)
+        self.assertNotIn("--dangerously", out)
+        self.ape("uninstall", "--agent", "agy", "--local")
+        self.assertTrue((skills / "ape-plan/SKILL.md").is_file())
+        self.ape("doctor", "--local", "--agent", "both")
+
+    def test_agy_override_and_unavailable_model(self):
+        self.ape("install", "--agent", "agy")
+        config = self.home / ".ape/config.toml"
+        config.write_text('[agy]\nplanner=["other-high","high"]')
+        self.ape("refresh")
+        self.assertIn("other-high", self.ape("doctor", fail=True))
+        self.ape("plan", "X", "something", fail=True)
+        self.fake_agy("other-high gemini-4-carbon-medium")
+        self.assertIn("--model\nother-high", self.ape("plan", "X", "something"))
+        for bad in ('planner=["other-high","low"]', 'reviewer=["unknown","native"]'):
+            config.write_text("[agy]\n" + bad)
+            self.ape("refresh", fail=True)
+
+    def test_agy_login_failure_precedes_claim(self):
+        self.ape("install", "--agent", "agy")
+        (self.root / "agy").write_text("#!/bin/sh\nexit 1\n")
+        result = self.ape("execute", self.plan, "--agent", "agy", fail=True)
+        self.assertIn("agy login", result)
+        self.assertNotIn("Requested agy", result)
+        self.assertFalse(list(self.project.glob(".ape-*.lock")))
+        self.ape("uninstall", "--agent", "agy")
+
+    def test_agy_role_bindings(self):
+        self.ape("install", "--local", "--agent", "agy")
+        directory = self.project / ".agents"
+        roles = directory / "agents"
+        for name in ("advisor", "researcher", "reviewer"):
+            contents = (roles / f"ape-agy-{name}.md").read_text()
+            self.assertIn("tools:\n  - read_file\n  - send_message\n---", contents)
+        senior = roles / "ape-agy-senior-implementer.md"
+        self.assertIn("model: pro", senior.read_text())
+        (self.project / ".ape/config.toml").write_text(
+            '[agy]\nsenior-implementer=["inherit","native"]'
+        )
+        self.ape("refresh", "--local")
+        self.assertIn("model: inherit", senior.read_text())
+        skill = (directory / "skills/ape-agy-execute/SKILL.md").read_text()
+        self.assertIn("ape-agy-reviewer", skill)
+        self.assertIn("incomplete review", skill)
+        self.assertNotIn("ape-implementer", skill)

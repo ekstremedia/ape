@@ -36,7 +36,7 @@ p { max-width: 70ch; color: var(--secondary) }
 .flow li:not(:last-child)::before { float: right; content: "→"; color: var(--accent); margin-right: 15% }
 b { color: #f5c2e7; font-size: .83rem; margin-right: .35rem }
 small { display: block; font-weight: normal; color: var(--secondary) }
-.toggle { gap: .5rem; margin-top: 1.5rem }
+.toggle { flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem }
 button { background: transparent; border: 1px solid var(--line); color: var(--secondary); padding: .55em 1em; cursor: pointer; border-radius: 6px }
 button[aria-pressed=true] { color: var(--panel); background: var(--accent); border-color: var(--accent) }
 .snippet { position: relative }

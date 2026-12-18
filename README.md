@@ -1,6 +1,6 @@
 # <img src="docs/ape.svg" alt="" width="40" align="absmiddle"> ape
 
-Agent Plan and Execute for Claude Code and Codex.
+Agent Plan and Execute for Claude Code, Codex and Google Antigravity.
 
 Write a plan with a strong model. Start a fresh session on a smaller model
 to delegate each phase, run tests and request independent review.
@@ -13,7 +13,7 @@ checkout with your client's permissions. Keep a backup of uncommitted work.
 
 ## Install
 
-Use macOS or Linux, Git, Python 3.11+ and a signed-in Claude Code or Codex CLI.
+Use macOS or Linux, Git, Python 3.11+ and a signed-in coding CLI.
 Check `command -v ape` first. If another tool owns that name, use a dedicated
 shell for this workflow.
 
@@ -25,8 +25,8 @@ ape doctor
 ```
 
 Add the export to your shell profile. Installation writes user-level skills
-and agents for detected clients. Use `--agent claude` or `--agent codex` to
-select one, or `--local` to target the current Git project.
+and agents for detected clients. Select a client with `--agent claude`, `--agent codex` or `--agent agy`.
+Use `--local` to target the current Git project.
 
 ## Try it
 
@@ -37,14 +37,17 @@ ape plan Login "Reject expired sessions" --agent claude
 ape execute plans/Login.md --agent claude
 ```
 
-Use `--agent codex` for either step. Close the planning session before
+Use `--agent codex` or `--agent agy` for either step. Close the planning session before
 starting execution. To continue later, run `ape resume plans/Login.md`.
 
-| Native command | Claude Code | Codex |
-| --- | --- | --- |
-| Plan | `/ape:plan` | `$ape-plan` |
-| Execute in a fresh session | `/ape:execute` | `$ape-execute` |
-| Handoff | `/ape:run` | `$ape-run` prints the launch command |
+| Native command | Claude Code | Codex | Antigravity |
+| --- | --- | --- | --- |
+| Plan | `/ape:plan` | `$ape-plan` | `/ape-agy-plan` |
+| Execute in a fresh session | `/ape:execute` | `$ape-execute` | `/ape-agy-execute` |
+| Handoff | `/ape:run` | `$ape-run` | `/ape-agy-run` |
+
+Codex and Antigravity handoffs print a terminal command.
+For [Antigravity](https://ekstremedia.github.io/ape/guide.html#agy), use an interactive session so you can approve delegation.
 
 The launcher selects the model and effort. For native commands, select them
 yourself and see the [foreground settings](https://ekstremedia.github.io/ape/guide.html#models).

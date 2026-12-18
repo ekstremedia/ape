@@ -5,10 +5,17 @@ import re
 import tomllib
 from pathlib import Path
 
+import agy_client
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "core"
 DEFAULTS = tomllib.loads((CORE / "roles.toml").read_text())
-ADAPTERS = {"claude": ROOT / "adapters/claude-code", "codex": ROOT / "adapters/codex"}
+ADAPTERS = {
+    "claude": ROOT / "adapters/claude-code",
+    "codex": ROOT / "adapters/codex",
+    "agy": ROOT / "adapters/agy",
+}
+SKILL_PREFIX = {"claude": "ape:", "codex": "ape-", "agy": "ape-agy-"}
 DESCRIPTIONS = {
     "plan": "Research a change and save a portable ape plan.",
     "execute": "Execute or resume an ape plan with delegated workers.",
@@ -33,7 +40,7 @@ def config(base=None):
             continue
         for client, entries in tomllib.loads(path.read_text()).items():
             if client not in roles or not isinstance(entries, dict):
-                raise ValueError(f"{path}: expected a [claude] or [codex] table")
+                raise ValueError(f"{path}: expected a [claude], [codex] or [agy] table")
             for key, pair in entries.items():
                 if (
                     key not in roles[client]
@@ -46,6 +53,8 @@ def config(base=None):
                     )
                 ):
                     raise ValueError(f"{path}: invalid {client}.{key} role")
+                if client == "agy":
+                    agy_client.validate(key, pair)
                 roles[client][key] = pair
     return roles
 
@@ -81,6 +90,8 @@ def agent(client, role, pair):
     name = f"ape-{role}"
     desc = DESCRIPTIONS[role]
     prompt = body(role)
+    if client == "agy":
+        return agy_client.agent(role, pair, desc, prompt)
     if client == "codex":
         fields = {
             "name": name,
@@ -109,14 +120,14 @@ def skill(client, action, roles):
     adapter = ADAPTERS[client]
     model, effort = roles["planner" if action == "plan" else "orchestrator"]
     claude = client == "claude"
-    name = ("ape:" if claude else "ape-") + action
+    name = SKILL_PREFIX[client] + action
     header = f"name: {name}\ndescription: {DESCRIPTIONS[action]}"
     if claude:
         header += f"\ndisable-model-invocation: true\nmodel: {model}\neffort: {effort}"
         if action == "run":
             header += "\ncontext: fork\nagent: ape-orchestrator\nbackground: false"
     content = (adapter / f"{action}.md").read_text().strip()
-    if not claude:
+    if client == "codex":
         names = (
             ["researcher"]
             if action == "plan"
@@ -139,18 +150,27 @@ def skill(client, action, roles):
         content += "\n\n" + execution.replace("{{recovery}}", read("recovery"))
     content = content.replace("{{model}}", model).replace("{{effort}}", effort)
     content = content.replace("{{executor}}", " at ".join(roles["orchestrator"]))
+    if client == "agy":
+        for role in roles:
+            content = content.replace("ape-" + role, "ape-agy-" + role)
+        header += " Use only with Antigravity."
     return f"---\n{header}\n---\n\n{content}\n"
 
 
-def render(client, roles):
+def render(client, roles, *, global_install=False):
     files = {}
     claude = client == "claude"
+    agy_root = ".gemini/config" if global_install else ".agents"
     for role, pair in roles.items():
         if role == "planner" or (not claude and role == "orchestrator"):
             continue
+        if client == "agy":
+            files[f"{agy_root}/agents/ape-agy-{role}.md"] = agent(client, role, pair)
+            continue
         directory, suffix = (".claude", "md") if claude else (".codex", "toml")
         files[f"{directory}/agents/ape-{role}.{suffix}"] = agent(client, role, pair)
-    prefix = ".claude/skills/ape:" if claude else ".agents/skills/ape-"
+    directory = {"claude": ".claude", "codex": ".agents", "agy": agy_root}[client]
+    prefix = f"{directory}/skills/{SKILL_PREFIX[client]}"
     for action in ("plan", "execute", "run"):
         files[f"{prefix}{action}/SKILL.md"] = skill(client, action, roles)
     if claude:

@@ -18,12 +18,12 @@
 <h2 id="install">Choose an installation</h2>
 <p>Run <code>command -v ape</code> before the <a href="./#start">quick start</a>.
 If it prints another tool, use a dedicated shell with the ape checkout first on PATH.
-Keep this shell open when starting either client so workers can find the CLI.</p>
-<p>Use <code>ape install --agent both</code> for both clients. For project-only roles,
+Keep this shell open when starting a client so workers can find the CLI.</p>
+<p>Use <code>ape install --agent all</code> for all three clients. <code>--agent both</code> still selects Claude Code and Codex. For project-only roles,
 run <code>ape install --local</code> in the Git project. Pick one scope per client.
 Restart the client after installing. Codex may require you to trust the project
 before loading local agents. Review project configuration first.</p>
-<p>Global skills live under <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
+<p>Global Claude Code and Codex skills live under <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
 Agents live in <code>~/.claude/agents</code> and <code>~/.codex/agents</code>.
 Local installation uses those paths relative to the project. Keep the installation
 records under <code>.ape</code> so updates know which files belong to ape.</p>
@@ -45,8 +45,7 @@ reviewer = ["opus", "high"]
 
 [codex]
 implementer = ["gpt-6.2-sol", "high"]</code></pre>
-<p>The launcher prefers Claude if both clients are installed. Pass
-<code>--agent codex</code> to choose Codex. The model shown at launch is a
+<p>Without <code>--agent</code>, the launcher picks the first installed adapter in this order — Claude, Codex, agy. The model shown at launch is a
 request. Check the client for actual routing. Access and supported effort vary.</p>
 <h3>Claude Code</h3>
 <p>For native commands launch Claude with
@@ -70,6 +69,31 @@ That limits shell writes. Connected tools may have their own permissions.
 If the execution sandbox blocks authentication, run
 <code>ape review plans/Login.md</code> from your terminal and bring the findings
 back to the executor. Never bypass the sandbox to enable a review.</p>
+
+<h3 id="agy">Google Antigravity</h3>
+<pre><code>ape install --agent agy
+ape doctor --agent agy
+ape plan Login "Reject expired sessions" --agent agy
+ape execute plans/Login.md --agent agy</code></pre>
+<p>Use a signed-in <code>agy</code> CLI. The launcher starts a fresh interactive
+session with Gemini 4 Neon for planning or Carbon for execution.
+Doctor checks both IDs against <code>agy models</code>. If either is missing,
+choose available IDs and matching efforts in your config, then refresh.</p>
+<pre><code>[agy]
+planner = ["gemini-4-neon-high", "high"]
+orchestrator = ["gemini-4-carbon-medium", "medium"]
+reviewer = ["pro", "native"]</code></pre>
+<p>Workers use Antigravity’s <a href="https://antigravity.google/docs/subagents/">native tiers</a>
+(<code>flash</code>, <code>inherit</code> or <code>pro</code>). Antigravity controls their effort.
+Reviewers request only file reading and messaging. Keep the gate open if they cannot run or have write access.</p>
+<p>For the app, restart after installation and look for <code>/ape-agy-plan</code>,
+<code>/ape-agy-execute</code> and <code>/ape-agy-run</code>.
+The last command prints the CLI handoff. The <a href="https://antigravity.google/docs/customization-discovery/">shared discovery paths</a>
+are <code>~/.gemini/config/</code> globally and <code>.agents/</code> locally,
+each with <code>skills/</code> and <code>agents/</code> underneath.</p>
+<p><strong>Preview limits.</strong> Tested model discovery and the handoff command
+on agy 1.5.32. Print mode denied a subagent request that needed approval.
+Use an interactive session. App discovery and full cross-client execution still need validation.</p>
 
 <h2 id="recovery">Resume work</h2>
 <p>Execution defaults to autonomous decisions within scope. Pass <code>--interactive</code>

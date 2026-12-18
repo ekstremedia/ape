@@ -18,7 +18,7 @@ def parser():
     for action in ("install", "update", "refresh", "doctor", "uninstall"):
         sub = commands.add_parser(action)
         sub.add_argument("--local", action="store_true", help="target this Git project")
-        sub.add_argument("--agent", choices=[*ADAPTERS, "both"])
+        sub.add_argument("--agent", choices=[*ADAPTERS, "both", "all"])
     for action in ("plan", "execute", "resume"):
         sub = commands.add_parser(action)
         sub.add_argument("target", metavar="NAME" if action == "plan" else "PLAN")
@@ -69,7 +69,9 @@ def main():
             raise ValueError(f"another ape command is first on PATH: {other}")
         base = git("rev-parse", "--show-toplevel") if args.local else home
         if args.agent:
-            clients = list(ADAPTERS) if args.agent == "both" else [args.agent]
+            clients = {"both": ["claude", "codex"], "all": list(ADAPTERS)}.get(
+                args.agent, [args.agent]
+            )
         else:
             clients = [c for c in ADAPTERS if manifest(base, c).exists()]
             if not clients:
@@ -77,7 +79,9 @@ def main():
                     raise ValueError("no installations in this scope")
                 clients = [c for c in ADAPTERS if shutil.which(c)]
                 if not clients:
-                    raise ValueError("install Claude Code or Codex, or select --agent")
+                    raise ValueError(
+                        "install Claude Code, Codex or agy, or select --agent"
+                    )
         manage(
             base, clients, DEFAULTS if action == "uninstall" else config(base), action
         )

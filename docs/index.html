@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ape · Agent Plan and Execute</title>
-  <meta name="description" content="Plan once, then run the work in Claude Code or Codex. Keep progress in a Markdown file.">
+  <meta name="description" content="Plan once, then run the work in Claude Code, Codex or Antigravity. Keep progress in a Markdown file.">
   <link rel="icon" href="ape.svg">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
@@ -19,7 +19,7 @@
     <div>
       <p class="label">Agent Plan and Execute &nbsp; / &nbsp; Preview</p>
       <h1>One plan.<br>Fresh sessions.</h1>
-      <p>Plan a change with a strong model. Let smaller agents work through it, one phase at a time. Pick up in Claude Code or Codex from the same Markdown file.</p>
+      <p>Plan a change with a strong model. Let smaller agents work through it, one phase at a time. Pick up in Claude Code, Codex or Antigravity from the same Markdown file.</p>
     </div>
     <img src="ape.svg" alt="Pixel art of a smiling ape" width="178" height="178">
   </section>
@@ -34,7 +34,10 @@
     <div class="toggle" aria-label="Choose a client" role="group">
       <button aria-pressed="true" data-client="claude">Claude Code</button>
       <button aria-pressed="false" data-client="codex">Codex</button>
+      <button aria-pressed="false" data-client="agy">Antigravity</button>
     </div>
+    <p class="hint" id="agy-note" hidden>Use the interactive <code>agy</code> CLI for delegation.
+      See <a href="guide.html#agy">Antigravity setup</a> for model settings and app support.</p>
     <h3>Install once</h3>
     <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
 export PATH="$HOME/.ape/src:$PATH"
@@ -45,7 +48,7 @@ ape doctor --agent <span>claude</span></code></pre></div>
     <div class="snippet"><pre><code>ape plan Login "Reject expired sessions" --agent <span>claude</span></code></pre></div>
     <h3>Read the plan, then start a fresh session</h3>
     <div class="snippet"><pre><code>ape execute plans/Login.md --agent <span>claude</span></code></pre></div>
-    <p>Interrupted? Use <code>ape resume plans/Login.md</code> with either installed client. Review the <a href="guide.html#recovery">recovery notes</a> before switching.</p>
+    <p>Interrupted? Use <code>ape resume plans/Login.md</code> with any installed client. Review the <a href="guide.html#recovery">recovery notes</a> before switching.</p>
   </section>
 </main>
 <footer><a href="guide.html#models">Model settings</a><a href="guide.html#help">Troubleshooting</a><a href="https://github.com/ekstremedia/ape/blob/main/LICENSE">MIT license</a></footer>

@@ -1,6 +1,6 @@
 # ape — Agent Plan and Execute
 
-A lightweight, model-agnostic workflow for Claude Code and Codex. Google Antigravity support is planned in phase 11.
+A lightweight, model-agnostic workflow for Claude Code and Codex. Google Antigravity is in preview (phase 11).
 
 ## Plan metadata
 
@@ -154,7 +154,7 @@ Before stable release, verify both clients on real multi-phase work. Observe mod
 
 ## Phase 11 — Google Antigravity and agy
 
-- [ ] Status: pending
+- [ ] Status: in progress
 - **Risk:** high
 - **Suggested worker:** senior-implementer
 
@@ -192,6 +192,16 @@ reverse handoffs with uncommitted changes. Confirm no repeated work, correct
 model selection and independent review. Verify that removing agy leaves both
 other clients intact. Publish tested versions, limitations and a quick start
 on the website and in the README.
+
+### Phase 11 checks
+
+- Implemented the agy launcher, native roles and skills, lifecycle commands and model preflight.
+- Verified model discovery, local installation alongside Claude and Codex, and the
+  three slash commands on agy 1.5.32. The interactive launcher showed Carbon
+  at medium effort. Print mode requested approval for the
+  reviewer and returned no findings payload. Treat that as an incomplete review.
+- Pending live checks include app discovery, worker escalation, read-only enforcement
+  and resuming real partial changes in both directions.
 
 ## Execution record
 

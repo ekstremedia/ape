@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from render import read
+from render import SKILL_PREFIX, read
 
 
 def git(*args):
@@ -55,6 +55,16 @@ def command(client, pair, prompt):
     model, effort = pair
     if client == "claude":
         return ["claude", "--model", model, "--effort", effort, prompt]
+    if client == "agy":
+        return [
+            "agy",
+            "--model",
+            model,
+            "--effort",
+            effort,
+            "--prompt-interactive",
+            prompt,
+        ]
     return [
         "codex",
         "--model",
@@ -120,7 +130,7 @@ def launch(args, client, roles, root):
     )
     if client == "claude":
         env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
-    prefix = "/ape:" if client == "claude" else "$ape-"
+    prefix = ("$" if client == "codex" else "/") + SKILL_PREFIX[client]
     planning = args.action == "plan"
     pair = roles["planner" if planning else "orchestrator"]
     print(f"Requested {client} · {' / '.join(pair)}", flush=True)
