@@ -235,13 +235,30 @@ Use the original short command names where available and keep namespaced fallbac
   Codex helper and roles. agy 1.6.0 returned the handoff for `/run-plan`.
   These were discovery checks only.
 
+### Distribution and updates
+
+Build each client’s plugin and manual download with the installer’s renderer.
+Preserve the same default roles, review gates, locks and recovery procedure.
+Compare the output in CI, allowing plugin paths and namespacing to differ.
+
+- Every passing push to main publishes a numbered preview. For a stable release,
+  tag a reviewed commit with `vMAJOR.MINOR.PATCH` and push that tag. The checks
+  must pass again before publication. Verify the release assets against
+  `SHA256SUMS` and test the three installation methods in a disposable home.
+- Run `python3 cli/bundles.py preview-1 dist/packages` to preview the assets.
+  Only publish from Actions. Never commit generated downloads.
+- Claude Code 2.1.352 validated the marketplace and plugin. Codex CLI 0.179.0
+  installed the local marketplace plugin. agy 1.6.0 validated and installed
+  three skills and six agents. These checks cover packaging. Full plugin
+  execution, review isolation and the Claude fork still need live validation.
+
 ## Deviations and declined findings
 
 - Codex blocked a lock in Git metadata. Claims now live beside the plan.
 - Some Codex sessions expose only a generic spawn tool. The skill passes the
   configured model, effort and role instructions explicitly in that case.
 - Use project-local installation for project-specific role overrides.
-  Marketplace packaging is deferred until it preserves the same routing and permissions.
+  Plugin builds remain in preview until routing and permissions are verified.
 
 ## Final verification
 

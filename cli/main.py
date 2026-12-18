@@ -24,7 +24,7 @@ GROUPS = {
         "install": "Install skills and agents",
         "doctor": "Check client setup and configuration",
         "refresh": "Apply changes to role settings",
-        "update": "Refresh installed files from this checkout",
+        "update": "Fetch the latest release and refresh installed files",
         "uninstall": "Remove unchanged managed files",
     },
     "Run locks": {
@@ -73,6 +73,19 @@ def configure(sub, action):
             help="plan name" if action == "plan" else "path to a Markdown plan",
         )
 
+    if action == "update":
+        sub.add_argument(
+            "--preview", action="store_true", help="use the latest passing main build"
+        )
+        mode = sub.add_mutually_exclusive_group()
+        mode.add_argument(
+            "--check",
+            action="store_true",
+            help="show the published version without installing",
+        )
+        mode.add_argument(
+            "--offline", action="store_true", help="use this checkout without fetching"
+        )
     if action in ("plan", "execute", "resume"):
         sub.add_argument("--agent", choices=ADAPTERS, help="choose a coding client")
     if action == "plan":
@@ -140,6 +153,11 @@ def main():
                 file=sys.stderr,
             )
         base = git("rev-parse", "--show-toplevel") if args.local else home
+        if action == "update" and args.check:
+            from updates import upgrade
+
+            upgrade(args.preview, True)
+            return 0
         if args.agent:
             clients = {"both": ["claude", "codex"], "all": list(ADAPTERS)}.get(
                 args.agent, [args.agent]
@@ -150,6 +168,35 @@ def main():
             clients = [c for c in ADAPTERS if manifest(base, c).exists()]
             if not clients:
                 raise ValueError("no installations in this scope")
+        if action == "update":
+            from updates import ensure_idle, upgrade
+
+            if args.preview and args.offline:
+                raise ValueError("--preview requires a network update")
+            if args.agent and any(
+                not manifest(base, client).exists() for client in clients
+            ):
+                raise ValueError("install the selected client before updating")
+            try:
+                project = git("rev-parse", "--show-toplevel")
+            except ValueError:
+                project = None
+            ensure_idle(project)
+            if not args.offline:
+                upgrade(args.preview, False)
+                # Run the newly downloaded renderer in a fresh interpreter.
+                options = ["--local"] if args.local else []
+                if args.agent:
+                    options += ["--agent", args.agent]
+                return subprocess.call(
+                    [
+                        sys.executable,
+                        ROOT / "cli/main.py",
+                        "update",
+                        "--offline",
+                        *options,
+                    ]
+                )
         manage(
             base,
             clients,
@@ -179,6 +226,19 @@ def main():
         raise ValueError("no configured coding client on PATH")
     if client not in installed:
         raise ValueError("run ape install for the selected client first")
+    # Opt in per shell. Limit automatic changes to the current project,
+    # where we can check for both native and launcher claims.
+    channel = os.environ.pop("APE_AUTO_UPDATE", "")
+    if action == "plan" and channel and installed[client] == root:
+        if channel not in {"stable", "preview"}:
+            raise ValueError("APE_AUTO_UPDATE must be stable or preview")
+        print(f"Checking {channel} updates before planning", flush=True)
+        command = [sys.executable, ROOT / "cli/main.py"]
+        flags = ["--preview"] if channel == "preview" else []
+        code = subprocess.call([*command, "update", "--local", *flags])
+        if code:
+            return code
+        return subprocess.call([*command, *sys.argv[1:]])
     roles = config(root)
     if installed[client] == home and roles[client] != config()[client]:
         raise ValueError(

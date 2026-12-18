@@ -30,10 +30,29 @@
   <section id="start">
     <h2>Quick start</h2>
     <p>You’ll need macOS or Linux, Git, Python 3.11+ and one signed-in coding CLI.</p>
-    <h3>Install support for all three clients</h3>
-    <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
+    <h3>Choose one installation</h3>
+    <div class="toggle" aria-label="Installation method" role="group">
+      <button aria-pressed="false" data-method="plugin">Plugin</button>
+      <button aria-pressed="true" data-method="manual">Manual</button>
+      <button aria-pressed="false" data-method="cli">CLI</button>
+    </div>
+    <div data-install="manual">
+      <p>Download <code>ape-all.zip</code> from <a href="https://github.com/ekstremedia/ape/releases">Releases</a>. Run these commands in a new folder containing the ZIP. Existing files are skipped.</p>
+      <div class="snippet"><pre><code>unzip ape-all.zip
+cp -Rn global/. "$HOME/"</code></pre></div>
+    </div>
+    <div data-install="plugin" hidden>
+      <p>Choose your client below. Get the listed file from <a href="https://github.com/ekstremedia/ape/releases">Releases</a> and follow the <a href="guide.html#plugins">plugin instructions</a>. Plugins are in preview.</p>
+      <p data-note="claude"><code>marketplace.json</code> · Commands start with <code>/ape:</code>.</p>
+      <p data-note="codex" hidden><code>ape-codex-plugin.zip</code> · Includes a local marketplace.</p>
+      <p data-note="agy" hidden><code>ape-agy-plugin.zip</code> · Install with agy.</p>
+    </div>
+    <div data-install="cli" hidden>
+      <p>Install all three clients from the main branch. The launcher is optional.</p>
+      <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
 ~/.ape/src/ape install</code></pre></div>
-    <p>Restart your client. For one repository, add <code>--local</code> when installing there. For a single client, see <a href="guide.html#install">installation options</a>.</p>
+    </div>
+    <p>Restart your client. See <a href="guide.html#install">project installs</a> and <a href="guide.html#updates">updates</a>.</p>
     <h3>In your coding client</h3>
     <div class="toggle" aria-label="Choose a client" role="group">
       <button aria-pressed="true" data-client="claude">Claude Code</button>

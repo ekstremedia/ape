@@ -11,14 +11,18 @@ with your client's permissions. Keep a backup of uncommitted work.
 
 ## Install once
 
-Use macOS or Linux, Git, Python 3.11+ and a signed-in coding client.
+Use macOS or Linux, Git, Python 3.11+ and a signed-in coding client. Pick one method.
+
+- **Manual** · Download [ape-all.zip or a single client](https://github.com/ekstremedia/ape/releases). Copy the contents of `global/` to your home folder or `local/` to your project, including hidden directories. Preserve existing files.
+- **Plugin** · Follow the [client instructions](https://ekstremedia.github.io/ape/guide.html#plugins). Claude plugin commands start with `/ape:`.
+- **CLI** · Install from main and manage updates from the terminal.
 
 ```sh
 git clone https://github.com/ekstremedia/ape.git ~/.ape/src
 ~/.ape/src/ape install
 ```
 
-Restart your client. This installs skills for all three clients.
+Restart your client. The CLI installs skills for all three clients.
 For one Git project, run the install command with `--local` in that repository.
 For one client, add `--agent claude`, `--agent codex` or `--agent agy`.
 
@@ -62,9 +66,16 @@ ape
 ape execute plans/Login.md --agent codex
 ```
 
+## Updates
+
+Finish active sessions first. For managed installs, use `ape update` for stable
+releases or `ape update --preview` for tested main builds. Add `--local` for a
+project install. See [updates](https://ekstremedia.github.io/ape/guide.html#updates)
+for manual downloads, plugins and opt-in automatic updates.
+
 ## Development
 
 `./ape test` runs offline checks. `./ape build` renders the default installations
-under `dist/`. See [the founding plan](plans/InitialPlanForApe.md) for release criteria.
+under `dist/`. See [the founding plan](plans/InitialPlanForApe.md) for release criteria and publishing steps.
 
 Derived from [claude-code-plan-and-execution](https://github.com/ekstremedia/claude-code-plan-and-execution/tree/v0.7.0). [MIT](LICENSE).

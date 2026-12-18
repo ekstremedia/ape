@@ -1,14 +1,22 @@
 const clients = document.querySelectorAll('[data-client]')
-for (const button of clients) {
-  button.addEventListener('click', () => {
-    for (const note of document.querySelectorAll('[data-note]')) {
-      note.hidden = note.dataset.note !== button.dataset.client
-    }
-    for (const item of clients) item.setAttribute('aria-pressed', item === button)
-    for (const name of document.querySelectorAll('code span')) {
-      name.textContent = button.dataset.client === 'codex' ? '$' : '/'
-    }
-  })
+const methods = document.querySelectorAll('[data-method]')
+
+function select(buttons, selected) {
+  for (const button of buttons) button.setAttribute('aria-pressed', button === selected)
+  const client = document.querySelector('[data-client][aria-pressed="true"]').dataset.client
+  const method = document.querySelector('[data-method][aria-pressed="true"]').dataset.method
+  for (const panel of document.querySelectorAll('[data-install]')) {
+    panel.hidden = panel.dataset.install !== method
+  }
+  for (const note of document.querySelectorAll('[data-note]')) {
+    note.hidden = note.dataset.note !== client
+  }
+  const prefix = client === 'codex' ? '$' : client === 'claude' && method === 'plugin' ? '/ape:' : '/'
+  for (const name of document.querySelectorAll('code span')) name.textContent = prefix
+}
+
+for (const buttons of [clients, methods]) {
+  for (const button of buttons) button.addEventListener('click', () => select(buttons, button))
 }
 
 for (const section of document.querySelectorAll('.snippet')) {

@@ -26,9 +26,12 @@ class Documentation(unittest.TestCase):
     def test_common_install_before_client_examples(self):
         page = (ROOT / "docs/index.html").read_text()
         self.assertIn("<h1>Agent Plan and Execute</h1>", page)
-        install, examples = page.split('<div class="toggle"')
+        install, examples = page.split('aria-label="Choose a client"')
         self.assertIn("~/.ape/src/ape install", install)
         self.assertNotIn("--agent", install)
+        for method in ("manual", "plugin", "cli"):
+            self.assertIn(f'data-method="{method}"', install)
+            self.assertIn(f'data-install="{method}"', install)
         self.assertIn("execute-plan plans/Login.md", examples)
         self.assertIn("make-plan Login", examples)
 

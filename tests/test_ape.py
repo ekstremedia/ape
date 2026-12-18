@@ -80,6 +80,7 @@ class Installation(unittest.TestCase):
             HOME=str(self.home),
             PATH=f"{self.root}:/usr/bin:/bin",
             GIT_CONFIG_NOSYSTEM="1",
+            APE_AUTO_UPDATE="",
         )
         subprocess.run(
             ["git", "init", "-q"], cwd=self.project, env=self.env, check=True
@@ -137,7 +138,7 @@ class Installation(unittest.TestCase):
         (self.root / "claude").unlink()
         (self.root / "agy").unlink()
         self.ape("install", "--agent", "codex")
-        self.ape("update")
+        self.ape("update", "--offline")
         self.assertFalse((self.home / ".claude").exists())
         self.assertFalse((self.home / ".gemini").exists())
         self.ape("install")
@@ -150,6 +151,20 @@ class Installation(unittest.TestCase):
         self.assertIn("not on PATH", self.ape("doctor", "--agent", "agy", fail=True))
         self.assertIn("$ape-plan", self.ape("plan", "X", "the change"))
         self.ape("plan", "X", "the change", "--agent", "claude", fail=True)
+
+    def test_automatic_update_stops_before_network_on_active_claim(self):
+        self.ape("install", "--local")
+        token = self.ape("claim", self.plan).strip()
+        self.env["APE_AUTO_UPDATE"] = "preview"
+        response = self.ape("plan", "X", "test", fail=True)
+        self.assertIn("Checking preview", response)
+        self.assertIn("active plan locks", response)
+        self.ape("release", self.plan, token)
+        self.env["APE_AUTO_UPDATE"] = "unknown"
+        self.assertIn("APE_AUTO_UPDATE", self.ape("plan", "X", "test", fail=True))
+        self.assertIn(
+            "launcher-claim", self.ape("resume", self.plan, "--agent", "codex")
+        )
 
     def test_local_install_without_any_clients(self):
         for client in DEFAULTS:
@@ -170,7 +185,7 @@ class Installation(unittest.TestCase):
         self.ape("doctor")
         worker = self.home / ".codex/agents/ape-implementer.toml"
         worker.write_text("custom")
-        self.ape("update")
+        self.ape("update", "--offline")
         self.ape("uninstall", "--agent", "claude")
         self.assertTrue((self.home / ".agents/skills/ape-plan/SKILL.md").exists())
         self.ape("uninstall")
@@ -181,7 +196,7 @@ class Installation(unittest.TestCase):
     def test_invalid_config(self):
         self.ape("install")
         (self.home / ".ape/config.toml").write_text('[claude]\nplanner=["--bad","low"]')
-        self.ape("update", fail=True)
+        self.ape("update", "--offline", fail=True)
         self.ape("uninstall")
 
     def test_no_partial_install_on_collision(self):
@@ -302,7 +317,7 @@ class Installation(unittest.TestCase):
         self.assertIn("model: pro", review)
         self.assertNotIn("run_command", review)
         self.assertNotIn("write_file", review)
-        self.ape("update", "--agent", "agy")
+        self.ape("update", "--offline", "--agent", "agy")
         self.ape("uninstall", "--agent", "agy")
         self.ape("doctor", "--agent", "both")
         self.assertFalse(list(google.rglob("*.md")))
@@ -410,7 +425,7 @@ class Installation(unittest.TestCase):
         planner = self.home / ".claude/skills/ape:plan/SKILL.md"
         self.assertIn("/ape:execute <path>", planner.read_text())
         self.assertNotIn("/execute-plan <path>", planner.read_text())
-        self.ape("update")
+        self.ape("update", "--offline")
         self.ape("doctor")
         self.ape("uninstall")
         for path in (skill, command):
