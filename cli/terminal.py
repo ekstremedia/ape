@@ -16,6 +16,9 @@ PALETTE = {
     "text": ("cdd6f4", 189),
     "muted": ("a6adc8", 146),
     "edge": ("6c7086", 60),
+    "blue": ("89b4fa", 111),
+    "teal": ("94e2d5", 116),
+    "mauve": ("cba6f7", 183),
     "green": ("a6e3a1", 151),
     "peach": ("fab387", 216),
     "red": ("f38ba8", 210),
@@ -90,14 +93,33 @@ def heading(title):
     return paint(title, "lavender", bold=True)
 
 
+def command_label(command):
+    """Highlight the displayed examples while preserving quotes and padding."""
+
+    def highlight(match):
+        token = match.group()
+        if token == "ape":
+            return heading(token)
+        if token.startswith('"'):
+            return paint(token, "green")
+        if token.startswith(("--", "[")) or token == "resume":
+            return paint(token, "mauve")
+        if token in ("execute", "/execute-plan", "$execute-plan"):
+            return paint(token, "teal")
+        if token == "Login" or token.endswith(".md"):
+            return paint(token, "peach")
+        return paint(token, "blue")
+
+    return re.sub(r'"[^"]*"|\S+', highlight, command)
+
+
 def command_row(command, description, width):
-    label = paint(command, "green")
     if len(command) + len(description) + 6 <= width:
-        return f"  {label}    {description}"
+        return f"  {command_label(command)}    {description}"
     wrapped = textwrap.fill(
         description, width, initial_indent="    ", subsequent_indent="    "
     )
-    return "  " + paint(command.rstrip(), "green") + "\n" + wrapped
+    return "  " + command_label(command.rstrip()) + "\n" + wrapped
 
 
 def plain(value):
@@ -169,7 +191,7 @@ def reference(groups):
     width = max(20, shutil.get_terminal_size().columns - 1)
     lines = [
         "\n  " + heading("ape") + "  Agent Plan and Execute",
-        "  " + paint("ape <command> [options]", "muted"),
+        "  " + command_label("ape <command> [options]"),
     ]
     for title, commands in groups.items():
         lines.append("\n  " + heading(title))

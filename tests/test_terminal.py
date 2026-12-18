@@ -36,11 +36,36 @@ class Welcome(unittest.TestCase):
             screen = self.render(width, COLORTERM="truecolor")
             self.assertIn("\x1b[38;2;", screen)
             self.assertIn("▀", screen)
-            self.assertIn("ape doctor --local", screen)
+            self.assertIn("ape doctor --local", terminal.plain(screen))
             lines = terminal.plain(screen).splitlines()
             frame = [s for s in lines if s.startswith((" ╭", " │", " ╰"))]
             self.assertEqual(len(frame), 10)
             self.assertEqual({len(s) for s in frame}, {min(width - 1, 72)})
+
+    def test_command_colors_preserve_the_plain_examples(self):
+        for width in (36, 80):
+            screen = self.render(width)
+            plain = self.render(width, NO_COLOR="1")
+            self.assertEqual(
+                terminal.plain(screen).split("Check setup", 1)[1],
+                plain.split("Check setup", 1)[1],
+            )
+            for token, color in (
+                ("plan", "blue"),
+                ("/make-plan", "blue"),
+                ("$make-plan", "blue"),
+                ("execute", "teal"),
+                ("/execute-plan", "teal"),
+                ("$execute-plan", "teal"),
+                ("resume", "mauve"),
+                ("--help", "mauve"),
+                ("--local", "mauve"),
+                ("Login", "peach"),
+                ("plans/Login.md", "peach"),
+                ('"Add a login page"', "green"),
+            ):
+                index = terminal.PALETTE[color][1]
+                self.assertIn(f"\x1b[38;5;{index}m{token}\x1b[0m", screen)
 
     def test_launcher_explains_the_example(self):
         for columns in (32, 36, 55, 65, 80):
