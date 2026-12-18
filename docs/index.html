@@ -17,8 +17,7 @@
 <main>
   <section class="intro">
     <div>
-      <p class="label">Agent Plan and Execute &nbsp; / &nbsp; Preview</p>
-      <h1>One plan.<br>Fresh sessions.</h1>
+      <h1>Agent Plan and Execute</h1>
       <p>Plan a change with a strong model. Let smaller agents work through it, one phase at a time. Pick up in Claude Code, Codex or Antigravity from the same Markdown file.</p>
     </div>
     <img src="ape.svg" alt="Pixel art of a smiling ape" width="178" height="178">
@@ -30,7 +29,15 @@
   </ol>
   <section id="start">
     <h2>Quick start</h2>
-    <p>Start in your project on macOS or Linux. You’ll need Python 3.11+, Git and a signed-in coding client.</p>
+    <p>You’ll need macOS or Linux, Git, Python 3.11+ and one signed-in coding CLI.</p>
+    <h3>Install support for all three clients</h3>
+    <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
+export PATH="$HOME/.ape/src:$PATH"
+ape install
+ape doctor</code></pre></div>
+    <p class="hint">Save the export line in your shell profile for future sessions. Check for <a href="guide.html#install">command conflicts</a> first.</p>
+    <p>For one repository, use <code>ape install --local</code>. For a single client, see <a href="guide.html#install">installation options</a>.</p>
+    <h3>Plan a change</h3>
     <div class="toggle" aria-label="Choose a client" role="group">
       <button aria-pressed="true" data-client="claude">Claude Code</button>
       <button aria-pressed="false" data-client="codex">Codex</button>
@@ -38,13 +45,6 @@
     </div>
     <p class="hint" id="agy-note" hidden>Use the interactive <code>agy</code> CLI for delegation.
       See <a href="guide.html#agy">Antigravity setup</a> for model settings and app support.</p>
-    <h3>Install once</h3>
-    <div class="snippet"><pre><code>git clone https://github.com/ekstremedia/ape.git ~/.ape/src
-export PATH="$HOME/.ape/src:$PATH"
-ape install --agent <span>claude</span>
-ape doctor --agent <span>claude</span></code></pre></div>
-    <p class="hint">Save the export line in your shell profile for future sessions. Check for <a href="guide.html#install">command conflicts</a> first.</p>
-    <h3>Plan a change</h3>
     <div class="snippet"><pre><code>ape plan Login "Reject expired sessions" --agent <span>claude</span></code></pre></div>
     <h3>Read the plan, then start a fresh session</h3>
     <div class="snippet"><pre><code>ape execute plans/Login.md --agent <span>claude</span></code></pre></div>

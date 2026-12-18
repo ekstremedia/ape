@@ -104,6 +104,63 @@ class Installation(unittest.TestCase):
         self.assertEqual(bool(result.returncode), fail, result.stderr + result.stdout)
         return result.stdout + result.stderr
 
+    def test_welcome_is_read_only_and_pipe_safe(self):
+        (self.root / "agy").write_text("#!/bin/sh\ntouch invoked\n")
+        out = self.ape()
+        self.assertIn("Agent Plan and Execute", out)
+        self.assertIn("ape install", out)
+        self.assertIn("ape execute plans/Login.md", out)
+        self.assertNotIn("\x1b", out)
+        self.assertFalse((self.project / "invoked").exists())
+        self.assertFalse((self.home / ".ape").exists())
+
+    def test_welcome_reports_installation_scope(self):
+        self.ape("install", "--agent", "claude")
+        self.ape("install", "--agent", "codex", "--local")
+        self.project = self.project / "nested"
+        self.project.mkdir()
+        out = self.ape()
+        self.assertRegex(out, r"Claude Code +global")
+        self.assertRegex(out, r"Codex +project")
+        self.assertRegex(out, r"Antigravity +available")
+
+    def test_help_and_errors(self):
+        out = self.ape("--help")
+        for name in ("plan", "uninstall", "resume", "claim", "build"):
+            self.assertIn(name, out)
+        self.assertNotIn("{install,", out)
+        self.assertIn("--recover", self.ape("resume", "-h"))
+        self.assertIn("usage:", self.ape("execute", fail=True))
+        self.assertIn("invalid choice", self.ape("typo", fail=True))
+
+    def test_default_install_completes_partial_setup_without_other_clis(self):
+        (self.root / "claude").unlink()
+        (self.root / "agy").unlink()
+        self.ape("install", "--agent", "codex")
+        self.ape("update")
+        self.assertFalse((self.home / ".claude").exists())
+        self.assertFalse((self.home / ".gemini").exists())
+        self.ape("install")
+        self.assertTrue((self.home / ".claude/skills/ape:plan/SKILL.md").is_file())
+        self.assertTrue(
+            (self.home / ".gemini/config/skills/ape-agy-plan/SKILL.md").is_file()
+        )
+        self.assertIn("0 files", self.ape("install"))
+        self.assertIn("not on PATH", self.ape("doctor"))
+        self.assertIn("not on PATH", self.ape("doctor", "--agent", "agy", fail=True))
+        self.assertIn("$ape-plan", self.ape("plan", "X", "the change"))
+        self.ape("plan", "X", "the change", "--agent", "claude", fail=True)
+
+    def test_local_install_without_any_clients(self):
+        for client in DEFAULTS:
+            (self.root / client).unlink()
+        self.ape("install", "--local")
+        self.assertFalse((self.home / ".ape").exists())
+        for client in DEFAULTS:
+            self.assertTrue((self.project / f".ape/{client}.json").exists())
+        self.ape("doctor", "--local", fail=True)
+        self.assertIn("PATH", self.ape("plan", "X", "example", fail=True))
+
     def test_roundtrip_and_coexistence(self):
         old = self.home / ".claude/agents/implementer.md"
         old.parent.mkdir(parents=True)

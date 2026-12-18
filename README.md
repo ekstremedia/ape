@@ -1,8 +1,6 @@
 # <img src="docs/ape.svg" alt="" width="40" align="absmiddle"> Agent Plan and Execute
 
-Agent Plan and Execute for Claude Code, Codex and Google Antigravity.
-
-Write a plan with a strong model. Start a fresh session on a smaller model
+Write a plan in Claude Code, Codex or Google Antigravity. Start a fresh session on a smaller model
 to delegate each phase, run tests and request independent review.
 The plan stays in your repository, so you can switch clients between phases.
 
@@ -24,21 +22,26 @@ ape install
 ape doctor
 ```
 
-Add the export to your shell profile. Installation writes user-level skills
-and agents for detected clients. Select a client with `--agent claude`, `--agent codex` or `--agent agy`.
-Use `--local` to target the current Git project.
+Add the export to your shell profile. `ape install` adds support for all three
+clients. It doesn’t install the CLIs themselves.
+
+- For one Git project, run `ape install --local` in the repository.
+- For one client, use `ape install --agent codex` (or `claude` or `agy`).
+- Combine the flags to limit both scope and client.
 
 ## Try it
+
+Run `ape` for a quick start and client status. Use `ape --help` for all commands.
 
 From a project you trust, run the commands one at a time.
 
 ```sh
-ape plan Login "Reject expired sessions" --agent claude
-ape execute plans/Login.md --agent claude
+ape plan Login "Reject expired sessions"
+ape execute plans/Login.md
 ```
 
-Use `--agent codex` or `--agent agy` for either step. Close the planning session before
-starting execution. To continue later, run `ape resume plans/Login.md`.
+To choose a client, add `--agent claude`, `--agent codex` or `--agent agy`.
+Close the planning session before starting execution. To continue later, run `ape resume plans/Login.md`.
 
 | Native command | Claude Code | Codex | Antigravity |
 | --- | --- | --- | --- |

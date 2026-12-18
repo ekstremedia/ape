@@ -1,0 +1,54 @@
+"""Exercise the welcome screen with simulated terminal capabilities."""
+
+import io
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cli"))
+import terminal
+
+
+class Screen(io.StringIO):
+    encoding = "utf-8"
+
+    def isatty(self):
+        return True
+
+
+class Welcome(unittest.TestCase):
+    def render(self, columns, **env):
+        size = os.terminal_size((columns, 24))
+        options = {"TERM": "xterm-256color", "NO_COLOR": "", "COLORTERM": "", **env}
+        with (
+            patch.dict(os.environ, options),
+            patch("shutil.get_terminal_size", return_value=size),
+            patch("shutil.which", return_value="/usr/bin/client"),
+            patch("sys.stdout", new_callable=Screen) as output,
+        ):
+            terminal.welcome({"claude": "global", "codex": "project"})
+            return output.getvalue()
+
+    def test_mascot_and_frame(self):
+        for width in (55, 68, 69, 80, 120):
+            screen = self.render(width, COLORTERM="truecolor")
+            self.assertIn("\x1b[38;2;", screen)
+            self.assertIn("▀", screen)
+            self.assertIn("ape doctor --local", screen)
+            lines = terminal.plain(screen).splitlines()
+            frame = [s for s in lines if s.startswith((" ╭", " │", " ╰"))]
+            self.assertEqual(len(frame), 10)
+            self.assertEqual({len(s) for s in frame}, {min(width - 1, 72)})
+
+    def test_compact_and_plain_output(self):
+        narrow = self.render(36)
+        self.assertIn("\x1b[38;5;", narrow)
+        self.assertNotIn("▀", narrow)
+        self.assertTrue(
+            all(len(line) < 36 for line in terminal.plain(narrow).splitlines())
+        )
+        for screen in (self.render(80, NO_COLOR="1"), self.render(80, TERM="dumb")):
+            self.assertNotIn("\x1b", screen)
+            self.assertIn("ape --help", screen)

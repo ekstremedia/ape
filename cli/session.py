@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from render import SKILL_PREFIX, read
+from terminal import heading, paint
 
 
 def git(*args):
@@ -133,7 +134,12 @@ def launch(args, client, roles, root):
     prefix = ("$" if client == "codex" else "/") + SKILL_PREFIX[client]
     planning = args.action == "plan"
     pair = roles["planner" if planning else "orchestrator"]
-    print(f"Requested {client} · {' / '.join(pair)}", flush=True)
+    print(
+        heading(f"Requested {client}"),
+        "·",
+        paint(" / ".join(pair), "green"),
+        flush=True,
+    )
     if planning:
         if not re.fullmatch(r"[\w-]+", args.target):
             raise ValueError("use a simple name, e.g. RefreshTokens")
@@ -161,7 +167,10 @@ def launch(args, client, roles, root):
             ):
                 return result
             if attempt + 1 < attempts:
-                print("ape: restarting from changed checkpoint", flush=True)
+                print(
+                    paint("ape: restarting from changed checkpoint", "peach"),
+                    flush=True,
+                )
         return result
     finally:
         release(plan, token)

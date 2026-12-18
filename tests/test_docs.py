@@ -23,6 +23,14 @@ class Documentation(unittest.TestCase):
                 if parts.fragment:
                     self.assertIn(f'id="{parts.fragment}"', target.read_text())
 
+    def test_common_install_before_client_examples(self):
+        page = (ROOT / "docs/index.html").read_text()
+        self.assertIn("<h1>Agent Plan and Execute</h1>", page)
+        install, examples = page.split('<div class="toggle"')
+        self.assertIn("ape install\nape doctor", install)
+        self.assertNotIn("--agent", install)
+        self.assertIn("ape execute", examples)
+
     def test_quick_start(self):
         readme = (ROOT / "README.md").read_text()
         self.assertLess(len(readme.split()), 500)

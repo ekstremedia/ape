@@ -19,9 +19,15 @@
 <p>Run <code>command -v ape</code> before the <a href="./#start">quick start</a>.
 If it prints another tool, use a dedicated shell with the ape checkout first on PATH.
 Keep this shell open when starting a client so workers can find the CLI.</p>
-<p>Use <code>ape install --agent all</code> for all three clients. <code>--agent both</code> still selects Claude Code and Codex. For project-only roles,
-run <code>ape install --local</code> in the Git project. Pick one scope per client.
-Restart the client after installing. Codex may require you to trust the project
+<p><code>ape install</code> sets up Claude Code, Codex and Antigravity for your account.
+Run it again to add missing adapters. Choose one of these alternatives to narrow the install.</p>
+<pre><code>ape install --local                 # all three in this Git project
+ape install --agent codex           # only Codex
+ape install --local --agent agy     # only Antigravity in this project</code></pre>
+<p>Choose <code>claude</code>, <code>codex</code> or <code>agy</code> for one client.
+<code>--agent both</code> still selects Claude Code and Codex.
+Updating or uninstalling only affects previously installed adapters in that scope.</p>
+<p>Restart the client after installing. Codex may require you to trust the project
 before loading local agents. Review project configuration first.</p>
 <p>Global Claude Code and Codex skills live under <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
 Agents live in <code>~/.claude/agents</code> and <code>~/.codex/agents</code>.
@@ -45,7 +51,7 @@ reviewer = ["opus", "high"]
 
 [codex]
 implementer = ["gpt-6.2-sol", "high"]</code></pre>
-<p>Without <code>--agent</code>, the launcher picks the first installed adapter in this order — Claude, Codex, agy. The model shown at launch is a
+<p>Without <code>--agent</code>, the launcher picks the first configured client on PATH in this order — Claude, Codex, agy. The model shown at launch is a
 request. Check the client for actual routing. Access and supported effort vary.</p>
 <h3>Claude Code</h3>
 <p>For native commands launch Claude with
@@ -71,8 +77,7 @@ If the execution sandbox blocks authentication, run
 back to the executor. Never bypass the sandbox to enable a review.</p>
 
 <h3 id="agy">Google Antigravity</h3>
-<pre><code>ape install --agent agy
-ape doctor --agent agy
+<pre><code>ape doctor --agent agy
 ape plan Login "Reject expired sessions" --agent agy
 ape execute plans/Login.md --agent agy</code></pre>
 <p>Use a signed-in <code>agy</code> CLI. The launcher starts a fresh interactive

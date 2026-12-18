@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agy_client import check_models
 from render import render
+from terminal import paint
 
 
 def digest(content):
@@ -50,7 +51,7 @@ def changes(base, client, roles, action):
                 problems.append(f"unmanaged file: {path}")
             continue
         if current and current != owned[name]:
-            print(f"Keep local edits: {path}")
+            print(paint("Keep local edits:", "peach"), path)
             if not removing:
                 updated[name] = owned[name]
                 if action == "doctor":
@@ -65,11 +66,8 @@ def changes(base, client, roles, action):
                 ops.append((path, contents))
                 if action == "doctor":
                     problems.append(f"missing or stale: {path}")
-    if action == "doctor":
-        if not shutil.which(client):
-            problems.append(f"{client} is not on PATH")
-        if not record.exists():
-            problems.append(f"{client} missing installation record")
+    if action == "doctor" and not record.exists():
+        problems.append(f"{client} missing installation record")
     if problems:
         raise ValueError("\n".join(problems))
     if removing and record.exists():
@@ -79,17 +77,24 @@ def changes(base, client, roles, action):
     return ops
 
 
-def manage(base, clients, roles, action):
+def manage(base, clients, roles, action, *, allow_missing=False):
     if (base / ".ape").is_symlink():
         raise ValueError("refusing a symlinked .ape directory")
     ops = []
     for client in clients:
         ops.extend(changes(base, client, roles[client], action))
     if action == "doctor":
-        if "agy" in clients:
+        missing = [client for client in clients if not shutil.which(client)]
+        if missing:
+            message = f"{', '.join(missing)} not on PATH"
+            if not allow_missing or len(missing) == len(clients):
+                raise ValueError(message)
+            print(paint("Skipped:", "peach"), message)
+        if "agy" in clients and "agy" not in missing:
             check_models(roles["agy"])
         print(
-            "OK: native files and executables match. Run a live check for model access."
+            paint("OK:", "green", bold=True),
+            "installed files match. Run a live check for model access.",
         )
         return
     for path, contents in ops:
@@ -97,4 +102,8 @@ def manage(base, clients, roles, action):
             path.unlink()
         else:
             atomic(path, contents)
-    print(f"{action}: {len(ops)} files changed in {base}")
+    print(
+        paint(f"{action}:", "green", bold=True),
+        ", ".join(clients),
+        paint(f"({len(ops)} files changed in {base})", "muted"),
+    )

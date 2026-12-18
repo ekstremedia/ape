@@ -7,46 +7,112 @@ import subprocess
 import sys
 from pathlib import Path
 
+import terminal
 from install import manage, manifest
 from render import ADAPTERS, DEFAULTS, ROOT, config, render
 from session import claim, git, launch, lock_path, plan_path, release, review
 
+GROUPS = {
+    "Workflow": {
+        "plan": "Research a change and save a Markdown plan",
+        "execute": "Run a saved plan in a fresh session",
+        "resume": "Continue from a checkpoint",
+        "review": "Request a read-only Codex review",
+    },
+    "Setup": {
+        "install": "Install skills and agents",
+        "doctor": "Check client setup and configuration",
+        "refresh": "Apply changes to role settings",
+        "update": "Refresh installed files from this checkout",
+        "uninstall": "Remove unchanged managed files",
+    },
+    "Run locks": {
+        "claim": "Lock a plan and print its token",
+        "release": "Release a lock using its token",
+        "unlock": "Clear a stale lock after a crash",
+    },
+    "Development": {
+        "build": "Preview default native files in dist/",
+        "test": "Run offline checks",
+    },
+}
+
+
+class ApeParser(argparse.ArgumentParser):
+    def format_help(self):
+        if self.prog != "ape":
+            return super().format_help()
+        return terminal.reference(GROUPS)
+
 
 def parser():
-    top = argparse.ArgumentParser(prog="ape", description="Agent Plan and Execute")
-    commands = top.add_subparsers(dest="action", required=True)
-    for action in ("install", "update", "refresh", "doctor", "uninstall"):
-        sub = commands.add_parser(action)
-        sub.add_argument("--local", action="store_true", help="target this Git project")
-        sub.add_argument("--agent", choices=[*ADAPTERS, "both", "all"])
-    for action in ("plan", "execute", "resume"):
-        sub = commands.add_parser(action)
-        sub.add_argument("target", metavar="NAME" if action == "plan" else "PLAN")
-        sub.add_argument("--agent", choices=ADAPTERS)
-        if action == "plan":
-            sub.add_argument("goal", nargs="+")
-        else:
-            sub.add_argument(
-                "--interactive", action="store_true", help="ask about design decisions"
-            )
-            sub.add_argument(
-                "--recover",
-                action="store_true",
-                help="retry at most twice after progress",
-            )
-    for action in ("claim", "release", "unlock", "review"):
-        sub = commands.add_parser(action)
-        sub.add_argument("target", metavar="PLAN")
-        if action == "release":
-            sub.add_argument("token")
-    commands.add_parser("build", help="preview default native files in dist/")
-    commands.add_parser("test", help="run offline checks")
+    top = ApeParser(prog="ape")
+    commands = top.add_subparsers(dest="action", metavar="<command>")
+    for group in GROUPS.values():
+        for action, description in group.items():
+            sub = commands.add_parser(action, description=description)
+            configure(sub, action)
     return top
+
+
+def configure(sub, action):
+    if action in GROUPS["Setup"]:
+        sub.add_argument("--local", action="store_true", help="target this Git project")
+        sub.add_argument(
+            "--agent",
+            choices=[*ADAPTERS, "both", "all"],
+            help="install only the selected client (default: all)"
+            if action == "install"
+            else "select a client, both for Claude and Codex, or all three",
+        )
+    elif action not in GROUPS["Development"]:
+        sub.add_argument(
+            "target",
+            metavar="NAME" if action == "plan" else "PLAN",
+            help="plan name" if action == "plan" else "path to a Markdown plan",
+        )
+
+    if action in ("plan", "execute", "resume"):
+        sub.add_argument("--agent", choices=ADAPTERS, help="choose a coding client")
+    if action == "plan":
+        sub.add_argument("goal", nargs="+", metavar="GOAL", help="describe the change")
+    elif action in ("execute", "resume"):
+        sub.add_argument(
+            "--interactive", action="store_true", help="ask about design decisions"
+        )
+        sub.add_argument(
+            "--recover", action="store_true", help="retry at most twice after progress"
+        )
+    elif action == "release":
+        sub.add_argument("token", help="token from ape claim")
+
+
+def installations(root):
+    home = Path.home()
+    found = {}
+    for client in ADAPTERS:
+        if root and manifest(root, client).is_file():
+            found[client] = root
+        elif manifest(home, client).is_file():
+            found[client] = home
+    return found
 
 
 def main():
     args = parser().parse_args()
     action = args.action
+    if action is None:
+        try:
+            project = git("rev-parse", "--show-toplevel")
+        except (OSError, ValueError):
+            project = None
+        terminal.welcome(
+            {
+                c: "global" if path == Path.home() else "project"
+                for c, path in installations(project).items()
+            }
+        )
+        return 0
     if action == "test":
         return subprocess.call(
             [sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT
@@ -72,18 +138,18 @@ def main():
             clients = {"both": ["claude", "codex"], "all": list(ADAPTERS)}.get(
                 args.agent, [args.agent]
             )
+        elif action == "install":
+            clients = list(ADAPTERS)
         else:
             clients = [c for c in ADAPTERS if manifest(base, c).exists()]
             if not clients:
-                if action != "install":
-                    raise ValueError("no installations in this scope")
-                clients = [c for c in ADAPTERS if shutil.which(c)]
-                if not clients:
-                    raise ValueError(
-                        "install Claude Code, Codex or agy, or select --agent"
-                    )
+                raise ValueError("no installations in this scope")
         manage(
-            base, clients, DEFAULTS if action == "uninstall" else config(base), action
+            base,
+            clients,
+            DEFAULTS if action == "uninstall" else config(base),
+            action,
+            allow_missing=args.agent is None,
         )
         return 0
     root = git("rev-parse", "--show-toplevel")
@@ -101,12 +167,10 @@ def main():
     if action != "plan":
         args.target = str(plan_path(args.target, root))
     os.chdir(root)
-    installed = {
-        c: root if manifest(root, c).exists() else home
-        for c in ADAPTERS
-        if manifest(root, c).exists() or manifest(home, c).exists()
-    }
-    client = args.agent or next(iter(installed), None)
+    installed = installations(root)
+    client = args.agent or next((c for c in installed if shutil.which(c)), None)
+    if installed and client is None:
+        raise ValueError("no configured coding client on PATH")
     if client not in installed:
         raise ValueError("run ape install for the selected client first")
     roles = config(root)
@@ -122,6 +186,6 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (ValueError, OSError) as error:
-        sys.exit(f"ape: {error}")
+        sys.exit(terminal.paint("ape:", "red", bold=True, error=True) + f" {error}")
     except KeyboardInterrupt:
         sys.exit(130)
