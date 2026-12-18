@@ -17,7 +17,6 @@ PALETTE = {
     "muted": ("a6adc8", 146),
     "edge": ("6c7086", 60),
     "blue": ("89b4fa", 111),
-    "teal": ("94e2d5", 116),
     "mauve": ("cba6f7", 183),
     "green": ("a6e3a1", 151),
     "peach": ("fab387", 216),
@@ -102,10 +101,8 @@ def command_label(command):
             return heading(token)
         if token.startswith('"'):
             return paint(token, "green")
-        if token.startswith(("--", "[")) or token == "resume":
+        if token.startswith(("--", "[")):
             return paint(token, "mauve")
-        if token in ("execute", "/execute-plan", "$execute-plan"):
-            return paint(token, "teal")
         if token == "Login" or token.endswith(".md"):
             return paint(token, "peach")
         return paint(token, "blue")
