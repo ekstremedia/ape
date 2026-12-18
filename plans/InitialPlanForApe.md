@@ -126,7 +126,7 @@ Offer `/ape:run` and `$ape-run` when isolated delegation can preserve routing. O
 
 ## Phase 9 — Documentation and website
 
-- [ ] Status: in progress
+- [x] Status: done
 - **Risk:** low
 - **Suggested worker:** implementer
 
@@ -165,6 +165,11 @@ The stable release remains open. Recheck these results when updating either clie
 - A Codex read-only shell denied a test write. A separate Astra review found no issues.
 - These were short, noninteractive runs. The offline suite covers lock contention,
   stale files, overrides, recovery boundaries, generation and installation.
+- A clean clone installed and removed both clients in a temporary home.
+  All 31 tests passed locally and on GitHub Actions across macOS and Ubuntu
+  with Python 3.11 and 3.14. Two independent renders matched.
+- The published site matched the source. The client switch updated the examples
+  at viewport widths from 320 to 1050 pixels.
 - Still to verify before stable release: sustained interactive use, real compaction,
   escalation, restart after client failure and the forked run log on current clients.
 
