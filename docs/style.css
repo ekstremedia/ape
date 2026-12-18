@@ -1,0 +1,67 @@
+:root {
+  color-scheme: dark;
+  --bg: #1e1e2e;
+  --panel: #181825;
+  --line: #45475a;
+  --text: #cdd6f4;
+  --secondary: #bac2de;
+  --accent: #b4befe;
+  --green: #a6e3a1;
+  font: 17px/1.6 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box }
+body { width: min(850px, 90%); margin: auto }
+a { color: var(--accent); text-underline-offset: .22em }
+a:hover, button:hover { color: white }
+header, footer, nav, .intro, .brand, .toggle { display: flex; align-items: center; gap: 1.4rem }
+header, .intro { justify-content: space-between }
+header, footer { padding: 1.3rem 0; font-size: .9rem }
+header { border-bottom: 1px solid var(--line) }
+header a, footer a { text-decoration: none }
+.brand { gap: .5rem; font: bold 1.5rem monospace; color: var(--text) }
+.intro { margin: 3.6rem 0 2.6rem }
+.intro div { max-width: 565px }
+.intro img { margin-right: 3%; image-rendering: pixelated }
+.label, code, pre, button, b { font-family: ui-monospace, monospace }
+.label { color: var(--green); font-size: .79rem }
+h1, h2 { letter-spacing: -.045em; line-height: 1.07 }
+h1 { font-size: clamp(2.2rem, 6vw, 4.2rem); margin: .28em 0 }
+h2 { font-size: 2rem; margin: 2em 0 .5em }
+h3 { font-size: 1rem; margin: 1.6em 0 .5em }
+p { max-width: 70ch; color: var(--secondary) }
+.flow { display: grid; grid-template-columns: repeat(3, 1fr); padding: 1.35em 0; border-block: 1px solid var(--line); list-style: none }
+.flow li { font-weight: 600 }
+.flow li:not(:last-child)::before { float: right; content: "→"; color: var(--accent); margin-right: 15% }
+b { color: #f5c2e7; font-size: .83rem; margin-right: .35rem }
+small { display: block; font-weight: normal; color: var(--secondary) }
+.toggle { gap: .5rem; margin-top: 1.5rem }
+button { background: transparent; border: 1px solid var(--line); color: var(--secondary); padding: .55em 1em; cursor: pointer; border-radius: 6px }
+button[aria-pressed=true] { color: var(--panel); background: var(--accent); border-color: var(--accent) }
+.snippet { position: relative }
+pre { overflow-x: auto; background: var(--panel); border-radius: 8px; padding: 1rem; font-size: .86rem; margin: 0 }
+.snippet pre { margin-right: 0; padding-right: 5rem }
+.snippet button { position: absolute; right: .6rem; top: .6rem; background: var(--panel) }
+code { color: var(--green); font-size: .9em }
+pre code { font-size: inherit }
+.hint, footer { font-size: .83rem }
+footer { margin: 3rem 0 1rem; border-top: 1px solid var(--line); flex-wrap: wrap }
+.guide h1 { font-size: 3rem; margin: 1.4em 0 .6em }
+@media (max-width: 720px) {
+  header, nav, footer { gap: .8rem; font-size: .78rem }
+  .intro { position: relative; margin: 2rem 0 }
+  .intro img { position: absolute; top: 3rem; right: 0; width: 17%; height: auto; margin: 0 }
+  .flow { grid-template-columns: 1fr; gap: .75rem }
+  .flow li:not(:last-child)::before { content: none }
+  small { display: inline; margin-left: .6rem; font-size: .8rem }
+  .snippet button { top: -2.5rem }
+  .snippet pre { padding: .85rem }
+  h3 { padding-right: 4.5rem; line-height: 1.4 }
+}
+p code { overflow-wrap: anywhere }
+@media (max-width: 355px) {
+  .intro h1 { font-size: 1.9rem }
+  .label { font-size: .7rem }
+  .intro img { top: 2.6rem }
+}

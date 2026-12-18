@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+for py in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
+    if "$py" -c 'import tomllib' 2>/dev/null; then
+        exec "$py" "$(dirname "$0")/cli/main.py" "$@"
+    fi
+done
+echo "ape requires Python 3.11 or newer" >&2
+exit 1

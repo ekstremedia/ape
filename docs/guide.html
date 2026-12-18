@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Guide · ape</title>
+  <link rel="icon" href="ape.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="guide">
+<header>
+  <a class="brand" href="./"><img width="38" height="38" src="ape.svg" alt="">ape</a>
+  <nav><a href="./#start">Quick start</a><a href="https://github.com/ekstremedia/ape">GitHub ↗</a></nav>
+</header>
+<main>
+<h1>Using ape</h1>
+<p><a href="#install">Install</a> · <a href="#models">Models</a> · <a href="#recovery">Resume work</a> · <a href="#help">Troubleshooting</a></p>
+<h2 id="install">Choose an installation</h2>
+<p>Run <code>command -v ape</code> before the <a href="./#start">quick start</a>.
+If it prints another tool, use a dedicated shell with the ape checkout first on PATH.
+Keep this shell open when starting either client so workers can find the CLI.</p>
+<p>Use <code>ape install --agent both</code> for both clients. For project-only roles,
+run <code>ape install --local</code> in the Git project. Pick one scope per client.
+Restart the client after installing. Codex may require you to trust the project
+before loading local agents. Review project configuration first.</p>
+<p>Global skills live under <code>~/.claude/skills</code> and <code>~/.agents/skills</code>.
+Agents live in <code>~/.claude/agents</code> and <code>~/.codex/agents</code>.
+Local installation uses those paths relative to the project. Keep the installation
+records under <code>.ape</code> so updates know which files belong to ape.</p>
+<pre><code>git -C ~/.ape/src pull --ff-only
+ape update
+ape doctor</code></pre>
+<p>Use the same <code>--local</code> flag for local maintenance. <code>ape uninstall</code>
+removes unchanged managed files. It leaves your plans, edited files, preferences
+and checkout in place.</p>
+
+<h2 id="models">Set models and effort</h2>
+<p>Override individual <a href="https://github.com/ekstremedia/ape/blob/main/core/roles.toml">defaults</a>
+in <code>~/.ape/config.toml</code>. For a local installation, the project’s
+<code>.ape/config.toml</code> takes precedence. Run <code>ape refresh</code>
+or <code>ape refresh --local</code> after edits.</p>
+<pre><code>[claude]
+orchestrator = ["sonnet", "medium"]
+reviewer = ["opus", "high"]
+
+[codex]
+implementer = ["gpt-6.2-sol", "high"]</code></pre>
+<p>The launcher prefers Claude if both clients are installed. Pass
+<code>--agent codex</code> to choose Codex. The model shown at launch is a
+request. Check the client for actual routing. Access and supported effort vary.</p>
+<h3>Claude Code</h3>
+<p>For native commands launch Claude with
+<code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude</code>. Use Fable in normal
+mode to plan. Clear the conversation, select Sonnet at medium effort and execute.</p>
+<pre><code>/ape:plan Login reject expired sessions
+/clear
+/model sonnet
+/effort medium
+/ape:execute plans/Login.md</code></pre>
+<p>Alternatively try <code>/ape:run plans/Login.md</code> from the planning
+session. This experimental fork uses a dedicated orchestrator. Use foreground
+execution if the fork lacks progress or you need to steer it.</p>
+<h3>Codex</h3>
+<p>Use <code>$ape-plan</code> with Astra, then <code>$ape-execute</code> in a
+fresh Sol session. <code>$ape-run</code> shows the CLI handoff. On clients
+without named agent selection, the skill supplies explicit model, effort
+and worker instructions to a fresh subagent.</p>
+<p>Codex reviews run separately with <code>codex exec --sandbox read-only</code>.
+That limits shell writes. Connected tools may have their own permissions.
+If the execution sandbox blocks authentication, run
+<code>ape review plans/Login.md</code> from your terminal and bring the findings
+back to the executor. Never bypass the sandbox to enable a review.</p>
+
+<h2 id="recovery">Resume work</h2>
+<p>Execution defaults to autonomous decisions within scope. Pass <code>--interactive</code>
+to discuss significant design decisions. Both modes keep the terminal attached.
+Workers can request a senior implementer or advisor. Look for checks and
+decisions in the plan before moving on.</p>
+<pre><code>ape resume plans/Login.md --agent codex</code></pre>
+<p>End the previous session first. Use the same working tree so the new client can
+inspect partial changes. The launcher owns a lock beside the plan until it exits.
+After a crash, verify that no executor is running before using
+<code>ape unlock plans/Login.md</code>.</p>
+<p><code>--recover</code> watches the plan for progress. It warns after 30 quiet minutes
+and can start up to two fresh sessions after a failed exit with a changed,
+unfinished checkpoint. A blocked phase or an interrupt stops retries.
+Resume manually after closing a session normally.</p>
+
+<h2 id="help">Troubleshooting</h2>
+<p><strong>Missing command?</strong> Check PATH in the client’s shell. Restart
+after <code>ape doctor</code>. Doctor compares native files with configured roles.
+It cannot verify subscription access or prove that a worker used a model.</p>
+<p><strong>Customized file?</strong> Back it up, compare with the output of
+<code>ape build</code>, move the edited file aside and run <code>ape refresh</code>.
+Put model changes in config.toml so the next update keeps them.</p>
+<p><strong>Unexpected model?</strong> Stop and check the role settings.
+For Claude, run <code>python3 ~/.ape/src/scripts/verify-models.py</code> to
+inspect recent local transcript data. Review any output before sharing it.</p>
+</main>
+<footer><a href="./">Home</a><a href="https://github.com/ekstremedia/ape/issues">Report an issue</a></footer>
+</body>
+</html>

@@ -1,0 +1,163 @@
+"""Resolve configuration and render native files without touching the installation."""
+
+import json
+import re
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "core"
+DEFAULTS = tomllib.loads((CORE / "roles.toml").read_text())
+ADAPTERS = {"claude": ROOT / "adapters/claude-code", "codex": ROOT / "adapters/codex"}
+DESCRIPTIONS = {
+    "plan": "Research a change and save a portable ape plan.",
+    "execute": "Execute or resume an ape plan with delegated workers.",
+    "run": "Hand a saved ape plan to a fresh executor.",
+    "researcher": "Find evidence for an ape planning question without edits.",
+    "advisor": "Resolve an important technical choice within the plan.",
+    "reviewer": "Review actual changes against an ape plan without edits.",
+    "implementer": "Implement and verify one assigned phase.",
+    "quick-implementer": "Apply an exact mechanical change.",
+    "senior-implementer": "Implement a difficult phase or resolve repeated failures.",
+    "orchestrator": "Delegate and verify phases of an ape plan.",
+}
+
+
+def config(base=None):
+    roles = {key: dict(values) for key, values in DEFAULTS.items()}
+    files = [Path.home() / ".ape/config.toml"]
+    if base and base != Path.home():
+        files.append(base / ".ape/config.toml")
+    for path in files:
+        if not path.exists():
+            continue
+        for client, entries in tomllib.loads(path.read_text()).items():
+            if client not in roles or not isinstance(entries, dict):
+                raise ValueError(f"{path}: expected a [claude] or [codex] table")
+            for key, pair in entries.items():
+                if (
+                    key not in roles[client]
+                    or not isinstance(pair, list)
+                    or len(pair) != 2
+                    or not all(
+                        isinstance(v, str)
+                        and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:-]*", v)
+                        for v in pair
+                    )
+                ):
+                    raise ValueError(f"{path}: invalid {client}.{key} role")
+                roles[client][key] = pair
+    return roles
+
+
+def read(name):
+    return (CORE / f"{name}.md").read_text().strip()
+
+
+def body(role):
+    if role in ("reviewer", "researcher"):
+        return read(role)
+    if role == "advisor":
+        return (
+            "Read only. Recommend a choice supported by the goal and constraints. "
+            "Give the evidence, tradeoff and any decision reserved for the user."
+        )
+    if role == "orchestrator":
+        return (
+            "Follow the supplied ape execution procedure. Delegate all implementation."
+        )
+    worker = read("worker")
+    if role == "quick-implementer":
+        worker += (
+            "\nRefuse changes involving design, security, migrations or unclear scope."
+        )
+    if role == "senior-implementer":
+        worker += "\nCheck earlier attempts and assumptions before choosing a different approach."
+    return worker
+
+
+def agent(client, role, pair):
+    model, effort = pair
+    name = f"ape-{role}"
+    desc = DESCRIPTIONS[role]
+    prompt = body(role)
+    if client == "codex":
+        fields = {
+            "name": name,
+            "description": desc,
+            "model": model,
+            "model_reasoning_effort": effort,
+            "developer_instructions": prompt,
+        }
+        return "".join(
+            f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in fields.items()
+        )
+    header = f"name: {name}\ndescription: {desc}\nmodel: {model}\neffort: {effort}"
+    if role in ("researcher", "reviewer", "advisor"):
+        header += "\npermissionMode: plan\ntools: Read, Glob, Grep"
+    elif role == "orchestrator":
+        header += "\ndisallowedTools: Write, NotebookEdit"
+    else:
+        header += "\ndisallowedTools: Agent, ListAgents, SendFeedback, ReportFindings"
+        prompt += (
+            "\nUse Edit and Write for code changes. Keep shell commands for checks."
+        )
+    return f"---\n{header}\n---\n\n{prompt}\n"
+
+
+def skill(client, action, roles):
+    adapter = ADAPTERS[client]
+    model, effort = roles["planner" if action == "plan" else "orchestrator"]
+    claude = client == "claude"
+    name = ("ape:" if claude else "ape-") + action
+    header = f"name: {name}\ndescription: {DESCRIPTIONS[action]}"
+    if claude:
+        header += f"\ndisable-model-invocation: true\nmodel: {model}\neffort: {effort}"
+        if action == "run":
+            header += "\ncontext: fork\nagent: ape-orchestrator\nbackground: false"
+    content = (adapter / f"{action}.md").read_text().strip()
+    if not claude:
+        names = (
+            ["researcher"]
+            if action == "plan"
+            else ["quick-implementer", "implementer", "senior-implementer", "advisor"]
+        )
+        packets = "\n\n".join(
+            f"ape-{role} ({', '.join(roles[role])}) — {body(role)}" for role in names
+        )
+        content = content.replace("{{workers}}", packets)
+    if action == "plan":
+        content += "\n\n" + read("planning").replace(
+            "{{template}}", read("plan-template")
+        )
+    elif action == "execute" or claude:
+        if action == "run":
+            content += "\n\n" + (adapter / "execute.md").read_text().strip()
+        if claude:
+            content += "\n\nPlan and run instructions: $ARGUMENTS"
+        execution = read("execution").replace("{{review}}", read("review"))
+        content += "\n\n" + execution.replace("{{recovery}}", read("recovery"))
+    content = content.replace("{{model}}", model).replace("{{effort}}", effort)
+    content = content.replace("{{executor}}", " at ".join(roles["orchestrator"]))
+    return f"---\n{header}\n---\n\n{content}\n"
+
+
+def render(client, roles):
+    files = {}
+    claude = client == "claude"
+    for role, pair in roles.items():
+        if role == "planner" or (not claude and role == "orchestrator"):
+            continue
+        directory, suffix = (".claude", "md") if claude else (".codex", "toml")
+        files[f"{directory}/agents/ape-{role}.{suffix}"] = agent(client, role, pair)
+    prefix = ".claude/skills/ape:" if claude else ".agents/skills/ape-"
+    for action in ("plan", "execute", "run"):
+        files[f"{prefix}{action}/SKILL.md"] = skill(client, action, roles)
+    if claude:
+        for item in (
+            "hooks/hooks.json",
+            "hooks/register.ts",
+            ".claude-plugin/plugin.json",
+        ):
+            files[f"{prefix}run/{item}"] = (ADAPTERS[client] / item).read_text()
+    return files

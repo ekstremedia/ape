@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+.ape/
+.claude/settings.local.json
+dist/
+.ape-*.lock
+.ruff_cache/
