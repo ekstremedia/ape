@@ -76,6 +76,23 @@ class NativeFiles(unittest.TestCase):
         self.assertIn("context: fork", skill)
         self.assertIn("const REVIEWER = 'ape-reviewer'", hook)
 
+    def test_codex_run_uses_the_executor_unless_planning(self):
+        roles = dict(DEFAULTS["codex"], orchestrator=["custom", "low"])
+        for globally in (False, True):
+            files = render("codex", roles, global_install=globally)
+            run = files[".agents/skills/ape-run-plan/SKILL.md"]
+            executor = ".agents/skills/ape-execute-plan/SKILL.md"
+            self.assertIn(executor, files)
+            target = (
+                f"`~/{executor}`" if globally else f"`{executor}` from the repository root"
+            )
+            self.assertIn(target, run)
+            self.assertIn("If this conversation drafted", run)
+            self.assertIn("fresh custom at low session and stop", run)
+            self.assertIn("$execute-plan <path>", run)
+            self.assertIn("Otherwise execute or resume the plan in this session", run)
+            self.assertIn("full procedure with the original arguments", run)
+
     def test_gates_and_legacy_plan_support(self):
         for client, roles in DEFAULTS.items():
             files = render(client, roles)

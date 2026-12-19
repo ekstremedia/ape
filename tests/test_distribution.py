@@ -160,6 +160,14 @@ class Downloads(unittest.TestCase):
                         )
                     # Installation paths and namespaces vary. Every other
                     # instruction including model bindings must be identical.
+                    if client == "codex" and name == "run-plan":
+                        sibling = (
+                            "`../execute-plan/SKILL.md` relative to this skill directory"
+                        )
+                        self.assertIn(sibling, actual)
+                        actual = actual.replace(
+                            sibling, "`~/.agents/skills/ape-execute-plan/SKILL.md`"
+                        )
                     actual = re.sub(r"Replace <skill-dir>[^\n]*\n\n", "", actual)
                     body = body.split("\nIf the short execution command")[0]
                     for text in [actual, body]:

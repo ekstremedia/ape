@@ -53,8 +53,9 @@ start Claude with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude`.
 | Codex | `$make-plan` | `$execute-plan` | `$run-plan` |
 | Antigravity | `/make-plan` | `/execute-plan` | `/run-plan` |
 
-Claude can run a fork from the planning session. Codex and Antigravity show
-the fresh-session command. If a name is taken, use the [namespaced commands](https://ekstremedia.github.io/ape/guide.html#help).
+From the planning session, Claude can run a fork. Codex and Antigravity show
+the fresh-session command. In a fresh Codex session, `$run-plan` executes or
+resumes the plan directly. If a name is taken, use the [namespaced commands](https://ekstremedia.github.io/ape/guide.html#help).
 
 ## Optional terminal launcher
 
