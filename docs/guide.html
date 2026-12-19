@@ -118,7 +118,8 @@ inspect the hook first, then load it explicitly from the project root.</p>
 <pre><code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude --plugin-dir .claude/skills/ape:run-plan</code></pre>
 <h3>Codex</h3>
 <p>Use <code>$make-plan</code> with Astra, then <code>$execute-plan</code> in a
-fresh Sol session. <code>$run-plan</code> shows the native handoff. On clients
+fresh Sol session. <code>$run-plan</code> shows the handoff in the chat where
+you planned the change. In a fresh chat it executes or resumes the plan. On clients
 without named agent selection, the skill supplies explicit model, effort
 and worker instructions to a fresh subagent.</p>
 <p>Codex reviews run separately with <code>codex exec --sandbox read-only</code>.

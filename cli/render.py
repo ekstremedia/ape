@@ -118,7 +118,7 @@ def agent(client, role, pair):
     return f"---\n{header}\n---\n\n{prompt}\n"
 
 
-def skill(client, action, roles, helper):
+def skill(client, action, roles, helper, *, execute_skill):
     adapter = ADAPTERS[client]
     model, effort = roles["planner" if action == "plan" else "orchestrator"]
     claude = client == "claude"
@@ -134,6 +134,7 @@ def skill(client, action, roles, helper):
         if action == "run":
             header += "\ncontext: fork\nagent: ape-orchestrator\nbackground: false"
     content = (adapter / f"{action}.md").read_text().strip()
+    content = content.replace("{{execute_skill}}", execute_skill)
     if client == "codex":
         names = (
             ["researcher"]
@@ -226,8 +227,11 @@ def render(client, roles, *, global_install=False, previous=()):
             files[original] = body_text
     root = "$HOME/" if global_install else ""
     helper = f'python3 "{root}{scripts}/native.py"'
+    execute_skill = f"`{prefix}execute-plan/SKILL.md` from the repository root"
+    if global_install:
+        execute_skill = f"`~/{prefix}execute-plan/SKILL.md`"
     for action, name in SHORTCUTS.items():
-        source = skill(client, action, roles, helper)
+        source = skill(client, action, roles, helper, execute_skill=execute_skill)
         if action == "plan" or (action == "run" and not claude):
             sigil = "$" if client == "codex" else "/"
             fallback = sigil + SKILL_PREFIX[client]

@@ -71,7 +71,13 @@ def plugin(client, version):
             )
         else:
             helper = 'python3 "<skill-dir>/scripts/native.py"'
-        source = skill(client, action, roles, helper)
+        source = skill(
+            client,
+            action,
+            roles,
+            helper,
+            execute_skill="`../execute-plan/SKILL.md` relative to this skill directory",
+        )
         body = shortcut(client, action, source, shared=False)
         if client == "claude":
             for role in roles:
