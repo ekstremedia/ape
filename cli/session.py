@@ -63,14 +63,16 @@ def foreground(argv, env, plan, monitor):
             process.wait()
 
 
-def launch(args, client, roles, root):
+def launch(args, client, roles, root, *, use_shortcut=False):
     env = os.environ.copy()
     env["PATH"] = (
         str(Path(__file__).resolve().parents[1]) + os.pathsep + env.get("PATH", "")
     )
     if client == "claude":
         env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
-    prefix = ("$" if client == "codex" else "/") + SKILL_PREFIX[client]
+    prefix = "$" if client == "codex" else "/"
+    if not use_shortcut:
+        prefix += SKILL_PREFIX[client]
     planning = args.action == "plan"
     pair = roles["planner" if planning else "orchestrator"]
     print(

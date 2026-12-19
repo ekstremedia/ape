@@ -282,6 +282,17 @@ class Installation(unittest.TestCase):
         self.ape("uninstall", "--local")
         self.assertTrue(path.exists())
 
+    def test_global_codex_launcher_uses_only_apes_own_shortcut(self):
+        self.ape("install", "--agent", "codex")
+        out = self.ape("resume", self.plan, "--agent", "codex")
+        self.assertIn('$execute-plan "Old plan.md" autonomous launcher-claim=', out)
+
+        other = self.project / ".agents/skills/execute-plan/SKILL.md"
+        other.parent.mkdir(parents=True)
+        other.write_text("another workflow")
+        out = self.ape("execute", self.plan, "--agent", "codex")
+        self.assertIn('$ape-execute-plan "Old plan.md" autonomous launcher-claim=', out)
+
     def test_claim_prevents_overlap(self):
         token = self.ape("claim", self.plan).strip()
         self.ape("claim", self.plan, fail=True)

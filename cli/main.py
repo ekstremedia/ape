@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import terminal
-from install import manage, manifest
+from install import manage, manifest, read_record
 from native import (
     baseline,
     claim,
@@ -265,7 +265,17 @@ def main():
     if client == "agy":
         print("Checking Antigravity models…", flush=True)
     manage(installed[client], [client], roles, "doctor")
-    return launch(args, client, roles[client], root)
+    # A user can hide the global namespaced skill from the Codex picker.
+    # Only use Ape's verified shortcut when the project hasn't shadowed it.
+    shortcut = ".agents/skills/execute-plan/SKILL.md"
+    use_shortcut = (
+        client == "codex"
+        and action != "plan"
+        and installed[client] == home
+        and not os.path.lexists(root / shortcut)
+        and shortcut in read_record(home, client)
+    )
+    return launch(args, client, roles[client], root, use_shortcut=use_shortcut)
 
 
 if __name__ == "__main__":
