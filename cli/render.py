@@ -92,6 +92,8 @@ def agent(client, role, pair):
     name = f"ape-{role}"
     desc = DESCRIPTIONS[role]
     prompt = body(role)
+    if client == "codex" and role.endswith("implementer"):
+        prompt += "\n" + (ADAPTERS[client] / "wait.md").read_text().strip()
     if client == "agy":
         return agy_client.agent(role, pair, desc, prompt)
     if client == "codex":
@@ -135,16 +137,31 @@ def skill(client, action, roles, helper, *, execute_skill):
             header += "\ncontext: fork\nagent: ape-orchestrator\nbackground: false"
     content = (adapter / f"{action}.md").read_text().strip()
     content = content.replace("{{execute_skill}}", execute_skill)
-    if client == "codex":
-        names = (
-            ["researcher"]
-            if action == "plan"
-            else ["quick-implementer", "implementer", "senior-implementer", "advisor"]
-        )
-        packets = "\n\n".join(
-            f"ape-{role} ({', '.join(roles[role])}) — {body(role)}" for role in names
-        )
-        content = content.replace("{{workers}}", packets)
+    if client == "codex" and action != "run":
+        names = ["researcher"]
+        packets = []
+        worker = read("worker")
+        if action == "execute":
+            content = content.replace(
+                "{{wait}}", (adapter / "wait.md").read_text().strip()
+            )
+            content = content.replace(
+                "{{preflight}}", helper.replace("native.py", "preflight.py")
+            )
+            names = [
+                "quick-implementer",
+                "implementer",
+                "senior-implementer",
+                "advisor",
+            ]
+            packets.append(
+                "Give all implementers the wait instructions and this brief.\n" + worker
+            )
+        for role in names:
+            instructions = body(role).removeprefix(worker).strip()
+            title = f"ape-{role} ({', '.join(roles[role])})"
+            packets.append(f"{title} — {instructions}" if instructions else title)
+        content = content.replace("{{workers}}", "\n\n".join(packets))
     if action == "plan":
         content += "\n\n" + read("planning").replace(
             "{{template}}", read("plan-template")
@@ -155,6 +172,7 @@ def skill(client, action, roles, helper, *, execute_skill):
         if claude:
             content += "\n\nRun: $ARGUMENTS"
         execution = read("execution").replace("{{review}}", read("review"))
+        execution = execution.replace("{{checks}}", read("checks"))
         content += "\n\n" + execution.replace("{{recovery}}", read("recovery"))
     if "<skill-dir>" in helper and action == "execute":
         content = (
@@ -186,6 +204,8 @@ def shortcut(client, action, source, *, shared, global_install=False):
     # Antigravity also scans ~/.agents, below its own global config.
     codex = "~/.agents/skills/" if global_install else ".agents/skills/"
     agy = "~/.gemini/config/skills/" if global_install else codex
+    procedure = "EXECUTE.md" if action == "execute" else "SKILL.md"
+    agy_file = "SKILL.md" if global_install else procedure
     return f"""---
 name: {name}
 description: {DESCRIPTIONS[action]}
@@ -193,10 +213,11 @@ disable-model-invocation: true
 ---
 
 Read the skill for the current client. Resolve project paths from the repository root.
-In Codex use `{codex}ape-{name}/SKILL.md`. In Antigravity use
-`{agy}ape-agy-{name}/SKILL.md`. Apply its full procedure to the original
+In Codex use `{codex}ape-{name}/{procedure}`. In Antigravity use
+`{agy}ape-agy-{name}/{agy_file}`. Apply its full procedure to the original
 arguments. During an upgrade, if the file is missing, try the same client's
-previous filename (replace "{name}/" with "{action}/"). If that is missing, stop
+previous filename (try SKILL.md in this folder, then in "{action}/" instead
+of "{name}/"). If that is missing, stop
 and report the missing adapter. Do not delegate to another client.
 """
 
@@ -219,6 +240,7 @@ def render(client, roles, *, global_install=False, previous=()):
     scripts = f"{prefix}execute-plan/scripts"
     helpers = {"native.py": (ROOT / "cli/native.py").read_text()}
     if client == "codex":
+        helpers["preflight.py"] = (ADAPTERS[client] / "preflight.py").read_text()
         helpers["reviewer.md"] = read("reviewer") + "\n"
     for filename, body_text in helpers.items():
         files[f"{scripts}/{filename}"] = body_text
@@ -227,9 +249,11 @@ def render(client, roles, *, global_install=False, previous=()):
             files[original] = body_text
     root = "$HOME/" if global_install else ""
     helper = f'python3 "{root}{scripts}/native.py"'
-    execute_skill = f"`{prefix}execute-plan/SKILL.md` from the repository root"
+    # Both clients discover every SKILL.md in the shared tree.
+    procedure = "EXECUTE.md" if directory == ".agents" else "SKILL.md"
+    execute_skill = f"`{prefix}execute-plan/{procedure}` from the repository root"
     if global_install:
-        execute_skill = f"`~/{prefix}execute-plan/SKILL.md`"
+        execute_skill = f"`~/{prefix}execute-plan/{procedure}`"
     for action, name in SHORTCUTS.items():
         source = skill(client, action, roles, helper, execute_skill=execute_skill)
         if action == "plan" or (action == "run" and not claude):
@@ -240,10 +264,11 @@ def render(client, roles, *, global_install=False, previous=()):
                 source += (
                     f"For a handoff command conflict, use {fallback}run-plan <path>.\n"
                 )
-        files[f"{prefix}{name}/SKILL.md"] = source
+        filename = procedure if action == "execute" else "SKILL.md"
+        files[f"{prefix}{name}/{filename}"] = source
         # Preserve old commands only for users who had them installed.
         legacy = f"{prefix}{action}/SKILL.md"
-        if legacy in previous:
+        if legacy in previous and filename == "SKILL.md":
             files[legacy] = source.replace(
                 f"name: {SKILL_PREFIX[client]}{name}\n",
                 f"name: {SKILL_PREFIX[client]}{action}\n",

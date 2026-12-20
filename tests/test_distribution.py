@@ -145,7 +145,10 @@ class Downloads(unittest.TestCase):
                         continue
                     name = Path(path).parent.name
                     if client == "codex":
-                        body = files[f".agents/skills/ape-{name}/SKILL.md"].replace(
+                        filename = (
+                            "EXECUTE.md" if name == "execute-plan" else "SKILL.md"
+                        )
+                        body = files[f".agents/skills/ape-{name}/{filename}"].replace(
                             f"name: ape-{name}\n", f"name: {name}\n", 1
                         )
                     actual = package.read(
@@ -161,18 +164,16 @@ class Downloads(unittest.TestCase):
                     # Installation paths and namespaces vary. Every other
                     # instruction including model bindings must be identical.
                     if client == "codex" and name == "run-plan":
-                        sibling = (
-                            "`../execute-plan/SKILL.md` relative to this skill directory"
-                        )
+                        sibling = "`../execute-plan/SKILL.md` relative to this skill directory"
                         self.assertIn(sibling, actual)
                         actual = actual.replace(
-                            sibling, "`~/.agents/skills/ape-execute-plan/SKILL.md`"
+                            sibling, "`~/.agents/skills/ape-execute-plan/EXECUTE.md`"
                         )
                     actual = re.sub(r"Replace <skill-dir>[^\n]*\n\n", "", actual)
                     body = body.split("\nIf the short execution command")[0]
                     for text in [actual, body]:
                         self.assertNotIn("ape install", text)
-                    pattern = r'python3 "[^"]*scripts/native.py"'
+                    pattern = r'python3 "[^"]*scripts/(?:native|preflight).py"'
                     self.assertEqual(
                         re.sub(pattern, "HELPER", actual),
                         re.sub(pattern, "HELPER", body),

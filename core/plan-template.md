@@ -10,7 +10,7 @@
 - **Non-goals:**
 - **Existing behaviour / how to reproduce:**
 - **Relevant architectural constraints:**
-- **Global verification command(s):**
+- **Global verification command(s):** one final run, earlier requirements and opt-ins
 
 ## Phase 1 — <name>
 
@@ -30,8 +30,8 @@
 
 - Executor:
 - Changes:
-- Verification:
-- Review:
+- Verification (command, reason, scope, cases, input state, result):
+- Review (evidence, blockers and dispositions):
 - Decisions and escalations:
 - Commit:
 - Remaining work:

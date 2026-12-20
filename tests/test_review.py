@@ -368,6 +368,73 @@ class Evidence(unittest.TestCase):
         path.write_text(FAKE_CODEX[kind])
         path.chmod(0o755)
 
+    def test_check_inputs_follow_relevant_worktree_and_index(self):
+        self.write("case.py", "one")
+        args = ("inputs", "app.py", "case.py")
+        initial = self.helper(*args)
+        self.write("other.py", "unrelated")
+        self.assertEqual(initial, self.helper("inputs", "case.py", "app.py"))
+        self.write("case.py", "two")
+        self.assertNotEqual(initial, self.helper(*args))
+        self.write("case.py", "one")
+        self.write("app.py", "new")
+        changed = self.helper(*args)
+        self.assertNotEqual(initial, changed)
+        self.git("add", "app.py")
+        self.assertNotEqual(changed, self.helper(*args))
+        self.write(".env", SECRET)
+        (self.repo / "link").symlink_to("app.py")
+        for unsafe in (".env", "link", "../outside", "plans", "missing"):
+            self.assertNotIn(SECRET, self.helper("inputs", unsafe, fail=True))
+
+    def test_protected_plan_requires_approved_excerpt_before_launch(self):
+        args = ("--base", self.start, "--protected", "plans")
+        issue = self.helper("review", self.plan, "model", "high", *args, fail=True)
+        self.assertIn("--criteria", issue)
+        self.assertEqual(self.packets(), [])
+        name, key = self.helper(
+            "evidence", self.plan, *args, "--criteria", "Reject expired sessions."
+        ).splitlines()
+        packet = Path(name)
+        self.assertIn("Do not open the protected plan", packet.read_text())
+        self.assertIn("Reject expired sessions.", packet.read_text())
+        self.helper("finish", packet, key, self.evidence_id(packet))
+        self.assertEqual(self.packets(), [])
+
+    def test_one_codex_reviewer_and_bounded_failure(self):
+        self.fake_codex("success")
+        client = self.bin / "codex"
+        client.write_text(
+            '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\n'
+            'cat >/dev/null\nprintf "%010000d" 1 >&2\necho "failure details" >&2\nexit 17\n'
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                self.scripts / "native.py",
+                "review",
+                self.plan,
+                "model",
+                "high",
+                "--base",
+                self.start,
+            ],
+            cwd=self.repo,
+            env=self.env,
+            check=False,
+            capture_output=True,
+            text=True,
+            input="",
+        )
+        self.assertEqual(result.returncode, 17)
+        self.assertIn("failure details", result.stderr)
+        self.assertLess(len(result.stderr), 4300)
+        self.assertIn(
+            "--no-subagents\n--disable\nmulti_agent_v2\n--sandbox\nread-only",
+            (self.tmp / "home/args").read_text(),
+        )
+        self.assertEqual(self.packets(), [])
+
     def test_codex_review_outcomes(self):
         self.phase_work()
         before = self.snapshot()
@@ -433,7 +500,8 @@ class Prompts(unittest.TestCase):
                 (text,) = [
                     v
                     for k, v in files.items()
-                    if k.endswith(f"{action}-plan/SKILL.md") and "/ape" in k
+                    if k.endswith((f"{action}-plan/SKILL.md", "/EXECUTE.md"))
+                    and "/ape" in k
                 ]
                 for rule in ("--integration", "--protected", "--base"):
                     self.assertIn(rule, text)
