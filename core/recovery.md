@@ -9,7 +9,7 @@ or invalidated requirements. Never reset the tree.
 For in-progress or blocked work inspect partial changes and external effects.
 Recheck uncertain outcomes before retrying. Never replay a migration or other
 side effect blindly. Keep previous rulings. Checkpoint before stopping.
-If all phases are checked but integration is outstanding, run integration.
+If all phases are checked but integration is outstanding, resume the remaining integration gates.
 
 The installed helper is `{{helper}}`. Use the repository root as the working
 directory. A launcher-claim means the launcher owns the lock and releases it.

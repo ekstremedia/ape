@@ -10,6 +10,7 @@ import secrets
 import stat
 import subprocess
 import sys
+import tempfile
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -113,6 +114,30 @@ def evidence_git(root, *args):
     return result.stdout
 
 
+def check_inputs(root, names):
+    """Identify explicit test inputs, including uncommitted and untracked files."""
+    digest = hashlib.sha256()
+    for name in sorted(set(protected_paths(names))):
+        path = root / name
+        if (
+            path.resolve() != path
+            or not path.is_file()
+            or any(fnmatch(path.name.lower(), pattern) for pattern in SECRET_NAMES)
+        ):
+            raise ValueError(f"expected a safe regular input file: {name}")
+        index = evidence_git(
+            root, "ls-files", "--stage", "-z", "--", ":(literal)" + name
+        )
+        digest.update(os.fsencode(name) + b"\0" + index + b"\0")
+        digest.update(str(path.stat().st_mode).encode() + b"\0")
+        with path.open("rb") as file:
+            content = hashlib.sha256()
+            for block in iter(lambda: file.read(65536), b""):
+                content.update(block)
+        digest.update(content.digest())
+    return digest.hexdigest()
+
+
 def revision(root, name):
     result = None
     if name and not name.startswith("-"):
@@ -214,7 +239,7 @@ def inventory(root, raw, protected):
     return lines
 
 
-def collect(root, plan, base, protected):
+def collect(root, plan, base, protected, criteria=None):
     """Return the packet body, without its evidence ID. Refuse partial evidence."""
     try:
         head = revision(root, "HEAD")
@@ -232,12 +257,31 @@ def collect(root, plan, base, protected):
         raise ValueError(f"invalid revision: {base!r} is not an ancestor of HEAD")
     log = evidence_git(root, "log", "--no-color", "--format=%h %s", start + ".." + head)
     plan_hash = hashlib.sha256(plan_path(plan, root).read_bytes()).hexdigest()
-    inputs = json.dumps([str(plan.relative_to(root)), base, protected])
+    name = plan.relative_to(root).as_posix()
+    excluded = any(name == p or name.startswith(p + "/") for p in protected)
+    if (excluded or criteria is not None) and not (criteria or "").strip():
+        raise ValueError(
+            "provide --criteria with approved acceptance criteria for this gate"
+        )
+    inputs = [name, base, protected]
+    scope = ""
+    if criteria:
+        inputs.append(criteria)
+        rule = (
+            "Do not open the protected plan."
+            if excluded
+            else "Read the assigned plan scope."
+        )
+        scope = (
+            f"{rule} Approved criteria: {json.dumps(criteria, ensure_ascii=False)}\n"
+        )
+
     parts = [
         "# Review evidence\n\n"
         f"Plan: {json.dumps(plan.relative_to(root).as_posix(), ensure_ascii=False)}\n"
-        f"Snapshot inputs: {inputs}\n"
+        f"Snapshot inputs: {json.dumps(inputs)}\n"
         f"Plan SHA-256: {plan_hash}\n"
+        f"{scope}"
         f"Reviewed revision: {head}\n"
         f"Base: {start} (given as {json.dumps(base)})\n"
         "Pre-existing paths from the starting record: "
@@ -304,11 +348,11 @@ def packet_ids(path, body):
     return digest[:16], digest[16:28]
 
 
-def evidence(root, plan, base, protected):
+def evidence(root, plan, base, protected, criteria=None):
     """Write a private packet for one review. Return its path and evidence ID."""
     protected = protected_paths(protected)
-    body = collect(root, plan, base, protected)
-    if body != collect(root, plan, base, protected):
+    body = collect(root, plan, base, protected, criteria)
+    if body != collect(root, plan, base, protected, criteria):
         raise ValueError("incomplete evidence: working tree changed during collection")
     path = packet_folder(root, True) / f"review-{secrets.token_hex(8)}.md"
     key, ident = packet_ids(path, body)
@@ -345,37 +389,46 @@ def finish(root, name, key, reported):
     if reported.strip() not in (ident, "Evidence: " + ident):
         raise ValueError("review incomplete: the evidence ID does not match")
     inputs = body.split(b"\n", 4)[3].removeprefix(b"Snapshot inputs: ")
-    plan, base, protected = json.loads(inputs)
-    if body != collect(root, root / plan, base, protected):
+    plan, *options = json.loads(inputs)
+    if body != collect(root, root / plan, *options):
         raise ValueError("review incomplete: working tree changed during review")
 
 
-def review(plan, pair, instructions, base=None, protected=(), root=None):
+def review(plan, pair, instructions, base=None, protected=(), root=None, criteria=None):
     model, effort = pair
     brief = "" if sys.stdin.isatty() else sys.stdin.read()
     prompt = f"{instructions}\nPlan: {plan}\n"
     packet = ident = None
     try:
         if base is not None:
-            packet, key, ident = evidence(root, plan, base, protected)
+            packet, key, ident = evidence(root, plan, base, protected, criteria)
             prompt += f"Evidence packet: {packet}\n"
-        result = subprocess.run(
-            [
-                "codex",
-                "exec",
-                "--sandbox",
-                "read-only",
-                "--model",
-                model,
-                "-c",
-                f'model_reasoning_effort="{effort}"',
-                "-",
-            ],
-            check=False,
-            input=prompt + brief,
-            text=True,
-            stdout=subprocess.PIPE,
-        )
+        # Codex streams tool activity to stderr. Keep diagnostics out of
+        # Main's context unless the review fails.
+        with tempfile.TemporaryFile() as log:
+            result = subprocess.run(
+                [
+                    "codex",
+                    "exec",
+                    "--no-subagents",
+                    "--disable",
+                    "multi_agent_v2",
+                    "--sandbox",
+                    "read-only",
+                    "--model",
+                    model,
+                    "-c",
+                    f'model_reasoning_effort="{effort}"',
+                    "-",
+                ],
+                check=False,
+                input=prompt + brief,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=log,
+            )
+            log.seek(max(0, log.tell() - 4096))
+            diagnostic = log.read().decode(errors="replace").strip()
     finally:
         if packet:
             finish(root, packet, key, ident)
@@ -398,6 +451,8 @@ def review(plan, pair, instructions, base=None, protected=(), root=None):
         problem = "the report does not confirm the evidence packet"
     else:
         return 0
+    if diagnostic:
+        print(diagnostic, file=sys.stderr)
     print(f"review failed: {problem}", file=sys.stderr)
     return result.returncode or 1
 
@@ -408,6 +463,7 @@ def evidence_options(sub, required):
     group.add_argument(
         "--integration", action="store_true", help="use the plan's base commit"
     )
+    sub.add_argument("--criteria", help="approved acceptance criteria for this gate")
     sub.add_argument(
         "--protected",
         action="append",
@@ -420,12 +476,16 @@ def evidence_options(sub, required):
 def baseline(plan, args):
     if args.base is not None:
         return args.base
-    return plan_base(plan, required=args.integration or bool(args.protected))
+    return plan_base(
+        plan,
+        required=args.integration or bool(args.protected) or args.criteria is not None,
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("inputs").add_argument("files", nargs="+")
     for action in ("claim", "release", "review", "evidence", "finish"):
         sub = actions.add_parser(action)
         sub.add_argument("packet" if action == "finish" else "plan")
@@ -441,6 +501,9 @@ def main():
             sub.add_argument("reported", nargs="?", default="", metavar="ID")
     args = parser.parse_args()
     root = git("rev-parse", "--show-toplevel")
+    if args.action == "inputs":
+        print(check_inputs(root, args.files))
+        return 0
     if args.action == "finish":
         finish(root, args.packet, args.key, args.reported)
         print("Verified evidence:", args.reported.split()[-1])
@@ -451,13 +514,17 @@ def main():
     elif args.action == "release":
         release(plan, args.token)
     elif args.action == "evidence":
-        path, key, _ = evidence(root, plan, baseline(plan, args), args.protected)
+        path, key, _ = evidence(
+            root, plan, baseline(plan, args), args.protected, args.criteria
+        )
         print(path, key, sep="\n")
     else:
         instructions = Path(__file__).with_name("reviewer.md").read_text()
         pair = (args.model, args.effort)
         base = baseline(plan, args)
-        return review(plan, pair, instructions, base, args.protected, root)
+        return review(
+            plan, pair, instructions, base, args.protected, root, args.criteria
+        )
     return 0
 
 

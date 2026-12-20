@@ -1,11 +1,19 @@
-Expect {{model}} at {{effort}}. Report a mismatch. Explicitly delegate to
-the configured ape roles. Prefer native named agents. If a named role or selector
-is missing, use the role table below. Start
-a fresh agent with fork_turns=none, task_name set to the role, the exact
-model and reasoning_effort, and include its instructions with the phase.
-Use underscores in task_name if required. This is an explicit role assignment.
-If the model or effort is unavailable, stop. Wait for each result.
-Close finished agents. Use follow-ups for corrections.
+Execute or resume here, including on the first turn. Never redirect a launcher
+claim to a fresh session. Before delegation on entry, resume, each new turn
+and after interruptions run `{{preflight}} {{model}} {{effort}}` and show
+the Main result. Compare any live client selection too. If unavailable say
+unverified. Requested flags and worker settings prove nothing about Main.
+On mismatch warn before spawning, show `codex --model {{model}} -c 'model_reasoning_effort="{{effort}}"'`
+and wait for correction or explicit override. Record any known change source.
+
+Explicitly delegate to named ape roles. Use fork_turns=none for independent
+briefs where supported. If a selector is missing, start a fresh agent with
+fork_turns=none, task_name set to the role (underscores if required), exact
+model and reasoning_effort and the instructions below. Stop if unavailable.
+Use follow-ups for corrections. Close finished agents. Record opening input
+and cache by role where available, including any authorized child sessions.
+
+{{wait}}
 
 {{workers}}
 

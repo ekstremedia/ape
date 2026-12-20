@@ -31,9 +31,12 @@ class NativeFiles(unittest.TestCase):
                     )
                 if path.endswith(".json"):
                     json.loads(content)
-                if path.endswith("SKILL.md"):
+                if path.endswith(("SKILL.md", "EXECUTE.md")):
                     self.assertNotIn("{{", content)
-            self.assertEqual(sum(p.endswith("SKILL.md") for p in files), 6)
+            self.assertEqual(
+                sum(p.endswith("SKILL.md") for p in files),
+                6 if client == "claude" else 5,
+            )
 
     def test_explicit_invocation_and_client_guards(self):
         for client, roles in DEFAULTS.items():
@@ -55,15 +58,44 @@ class NativeFiles(unittest.TestCase):
                         continue
                     if path.startswith(".agents/") and not name.startswith("ape-"):
                         codex = "~/.agents/skills/" if globally else ".agents/skills/"
-                        self.assertIn(f"{codex}ape-{name}/SKILL.md", body)
+                        procedure = (
+                            "EXECUTE.md" if name == "execute-plan" else "SKILL.md"
+                        )
+                        self.assertIn(f"{codex}ape-{name}/{procedure}", body)
                         agy = "~/.gemini/config/skills/" if globally else codex
-                        self.assertIn(f"{agy}ape-agy-{name}/SKILL.md", body)
+                        target = "SKILL.md" if globally else procedure
+                        self.assertIn(f"{agy}ape-agy-{name}/{target}", body)
                         self.assertIn("missing, stop", body)
                     else:
                         host = "Codex" if client == "codex" else "Antigravity"
                         self.assertTrue(
                             body.strip().startswith(f"Outside {host}, stop")
                         )
+
+    def test_execution_policy_reaches_all_clients(self):
+        for client, roles in DEFAULTS.items():
+            files = render(client, roles)
+            policy = next(
+                v
+                for k, v in files.items()
+                if "/ape" in k and k.endswith(("/EXECUTE.md", "execute-plan/SKILL.md"))
+            )
+            for rule in (
+                "one required full-suite run",
+                "per-commit",
+                "opt-in",
+                "inputs <file>",
+                "same session" if client == "codex" else "one process",
+                "independent final review",
+                "affected",
+                "sibling failure paths",
+                "--criteria",
+            ):
+                self.assertIn(rule, policy)
+            if client == "codex":
+                self.assertIn(
+                    "yield_time_ms=300000", files[".codex/agents/ape-implementer.toml"]
+                )
 
     def test_handoff(self):
         files = render("claude", DEFAULTS["claude"])
@@ -81,10 +113,12 @@ class NativeFiles(unittest.TestCase):
         for globally in (False, True):
             files = render("codex", roles, global_install=globally)
             run = files[".agents/skills/ape-run-plan/SKILL.md"]
-            executor = ".agents/skills/ape-execute-plan/SKILL.md"
+            executor = ".agents/skills/ape-execute-plan/EXECUTE.md"
             self.assertIn(executor, files)
             target = (
-                f"`~/{executor}`" if globally else f"`{executor}` from the repository root"
+                f"`~/{executor}`"
+                if globally
+                else f"`{executor}` from the repository root"
             )
             self.assertIn(target, run)
             self.assertIn("If this conversation drafted", run)
@@ -99,7 +133,7 @@ class NativeFiles(unittest.TestCase):
             (procedure,) = [
                 v
                 for k, v in files.items()
-                if k.endswith("execute-plan/SKILL.md") and "/ape" in k
+                if k.endswith(("execute-plan/SKILL.md", "/EXECUTE.md")) and "/ape" in k
             ]
             prefix = "ape-agy-" if client == "agy" else "ape-"
             for rule in (
@@ -275,7 +309,7 @@ class Installation(unittest.TestCase):
         self.ape("refresh", "--local")
         out = self.ape("execute", self.plan.name, "--agent", "codex", "--interactive")
         self.assertIn("--model\nproject", out)
-        self.assertIn('$ape-execute-plan "Old plan.md" interactive', out)
+        self.assertIn('$execute-plan "Old plan.md" interactive', out)
         self.assertFalse(list(self.project.glob(".ape-*.lock")))
         self.assertIn("/ape:make-plan Fix the bug", self.ape("plan", "Fix", "the bug"))
         self.assertIn("--sandbox\nread-only", self.ape("review", self.plan.name))
@@ -291,7 +325,93 @@ class Installation(unittest.TestCase):
         other.parent.mkdir(parents=True)
         other.write_text("another workflow")
         out = self.ape("execute", self.plan, "--agent", "codex")
-        self.assertIn('$ape-execute-plan "Old plan.md" autonomous launcher-claim=', out)
+        self.assertIn("ape-execute-plan/EXECUTE.md", out)
+        self.assertNotIn("$execute-plan", out)
+        self.assertIn('"Old plan.md" autonomous launcher-claim=', out)
+        self.assertEqual(other.read_text(), "another workflow")
+
+    def test_single_execution_entry_and_upgrade(self):
+        for base, options in ((self.home, ()), (self.project, ("--local",))):
+            args = ("--agent", "codex", *options)
+            self.ape("install", *args)
+            folder = base / ".agents/skills"
+            alias = folder / "execute-plan/SKILL.md"
+            old = folder / "ape-execute-plan/SKILL.md"
+            self.assertTrue(alias.is_file())
+            self.assertFalse(old.exists())
+            # Recreate an earlier managed adapter and a separate manual copy.
+            manual = folder / "ape:execute-plan/SKILL.md"
+            manual.parent.mkdir()
+            manual.write_text("personal")
+            record = base / ".ape/codex.json"
+            owned = json.loads(record.read_text())
+            policy = old.parent / "agents/openai.yaml"
+            policy.parent.mkdir()
+            for path in (old, policy):
+                path.write_text("legacy")
+                owned[str(path.relative_to(base))] = hashlib.sha256(
+                    b"legacy"
+                ).hexdigest()
+            record.write_text(json.dumps(owned))
+            out = self.ape("update", "--offline", *args)
+            self.assertFalse(old.exists())
+            self.assertFalse(policy.exists())
+            self.assertIn(str(manual), out)
+            self.assertIn("disable this path", self.ape("doctor", *args))
+            self.assertIn("0 files", self.ape("refresh", *args))
+            self.ape("uninstall", *args)
+            self.assertEqual(manual.read_text(), "personal")
+
+    def test_edited_shortcut_becomes_a_foreign_command(self):
+        self.ape("install", "--agent", "codex")
+        shortcut = self.home / ".agents/skills/execute-plan/SKILL.md"
+        shortcut.write_text("my command")
+        self.ape("refresh")
+        self.assertIn("$ape-execute-plan ", self.ape("execute", self.plan))
+        self.ape("uninstall")
+        self.assertEqual(shortcut.read_text(), "my command")
+
+    def test_execution_fallback_tracks_foreign_name(self):
+        for base, options in ((self.home, ()), (self.project, ("--local",))):
+            args = ("--agent", "codex", *options)
+            folder = base / ".agents/skills"
+            shortcut = folder / "execute-plan/SKILL.md"
+            shortcut.parent.mkdir(parents=True, exist_ok=True)
+            shortcut.write_text("foreign")
+            self.ape("install", *args)
+            fallback = folder / "ape-execute-plan/SKILL.md"
+            self.assertIn("preflight.py", fallback.read_text())
+            self.assertIn(
+                "$ape-execute-plan ", self.ape("resume", self.plan, "--agent", "codex")
+            )
+            self.assertEqual(shortcut.read_text(), "foreign")
+            shortcut.unlink()
+            self.ape("refresh", *args)
+            self.assertFalse(fallback.exists())
+            self.assertIn(
+                "$execute-plan ", self.ape("execute", self.plan, "--agent", "codex")
+            )
+            self.ape("uninstall", *args)
+
+    def test_interrupt_keeps_checkpoint_and_releases_launcher_claim(self):
+        self.ape("install", "--agent", "codex")
+        client = self.root / "codex"
+        client.write_text(
+            '#!/bin/sh\necho "integration pending" >>"Old plan.md"\nexit 130\n'
+        )
+        result = subprocess.run(
+            [sys.executable, ROOT / "cli/main.py", "execute", self.plan, "--recover"],
+            cwd=self.project,
+            env=self.env,
+            check=False,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 130)
+        self.assertEqual(self.plan.read_text().count("integration pending"), 1)
+        self.assertFalse(list(self.project.glob(".ape-*.lock")))
+        client.write_text('#!/bin/sh\ncat "Old plan.md"\n')
+        self.assertIn("integration pending", self.ape("resume", self.plan))
+        self.assertFalse(list(self.project.glob(".ape-*.lock")))
 
     def test_claim_prevents_overlap(self):
         token = self.ape("claim", self.plan).strip()
@@ -402,7 +522,7 @@ class Installation(unittest.TestCase):
             out = self.ape("resume", self.plan, "--agent", client)
             self.assertIn("launcher-claim=", out)
         self.assertIn("gemini-4-carbon-medium\n--effort\nmedium", out)
-        self.assertIn('/ape-agy-execute-plan "Old plan.md"', out)
+        self.assertIn('/execute-plan "Old plan.md"', out)
         self.assertNotIn("--continue", out)
         self.assertNotIn("--dangerously", out)
         self.ape("uninstall", "--agent", "agy", "--local")
@@ -445,7 +565,7 @@ class Installation(unittest.TestCase):
         )
         self.ape("refresh", "--local")
         self.assertIn("model: inherit", senior.read_text())
-        skill = (directory / "skills/ape-agy-execute-plan/SKILL.md").read_text()
+        skill = (directory / "skills/ape-agy-execute-plan/EXECUTE.md").read_text()
         self.assertIn(
             "model: flash_lite", (roles / "ape-agy-researcher.md").read_text()
         )
@@ -602,7 +722,7 @@ class Installation(unittest.TestCase):
         self.assertTrue((legacy.parent / "agents/openai.yaml").exists())
         self.assertFalse((edited.parent / "agents/openai.yaml").exists())
         self.assertTrue((self.home / skills / paths[1]).is_file())
-        executor = self.home / skills / "ape-execute-plan/SKILL.md"
+        executor = self.home / skills / "ape-execute-plan/EXECUTE.md"
         self.assertIn("ape-execute-plan/scripts/native.py", executor.read_text())
         self.assertEqual(helper.read_text(), "custom helper")
         self.assertIn("0 files", self.ape("refresh"))

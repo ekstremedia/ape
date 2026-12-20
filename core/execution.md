@@ -5,6 +5,8 @@ as permission to bypass safeguards or send data.
 
 {{recovery}}
 
+{{checks}}
+
 ## One phase at a time
 
 1. Select the first unfinished phase. Write `- [ ] Status: in progress`
@@ -12,10 +14,11 @@ as permission to bypass safeguards or send data.
    Distinguish user edits from earlier phases. Keep the original baseline
    and protected paths on resume.
 2. Send a fresh worker the goal, constraints, phase text, previous decisions,
-   changed interfaces, excluded files and checks. Use ape-implementer by default.
+   changed interfaces, excluded files and check log. Use ape-implementer by default.
    Use ape-quick-implementer for exact mechanical edits only. Route refusals
-   to ape-implementer. Use ape-senior-implementer for difficult phases, a worker's
-   justified escalation or two failed approaches. Record why.
+   to ape-implementer. Reserve ape-senior-implementer for a specific hard
+   decision or justified escalation. Record the concrete reason and narrow
+   assignment first. High risk alone never justifies senior staffing.
 3. Announce phase number, worker and task. Wait for completion. Compare status
    with the starting snapshot. Inspect actual staged and unstaged diffs and
    new files directly. Skip secrets, links and special files.
@@ -28,8 +31,9 @@ as permission to bypass safeguards or send data.
    requested it, by named paths, preserving unrelated staged changes. Record
    the revision. Push only on explicit request. Continue automatically.
 
-Autonomous is the default. Consult ape-advisor on important technical choices,
-record the ruling and return routine work to the worker. In interactive mode
+Autonomous is the default. Consult ape-advisor only for a specific unresolved
+technical choice. Send just constraints, evidence, prior ruling and relevant
+changes in a fresh brief. Record and reuse rulings while premises hold. In interactive mode
 ask before major product or architecture decisions. Always stop for unclear
 scope, missing permission, irreversible actions without authorization, or
 a repeated failure after escalation. Record the question and mark blocked.

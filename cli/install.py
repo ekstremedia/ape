@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from agy_client import check_models
-from render import SHORTCUTS, SKILL_PREFIX, render
+from render import CODEX_POLICY, SHORTCUTS, SKILL_PREFIX, render
 from terminal import paint
 
 
@@ -85,9 +85,11 @@ def resolve_shortcuts(base, client, files, owned, shared, action, removing_peer)
         if edited and policy in files and not (base / policy).exists():
             del files[policy]
         if shortcut and (conflict or edited or foreign_policy):
-            if conflict:
+            # An edited shared executor belongs to the user. Detach the
+            # pair so doctor and the launcher can use the managed fallback.
+            if conflict or (edited and name == ".agents/skills/execute-plan/SKILL.md"):
                 for item in group:
-                    del files[item]
+                    files.pop(item, None)
             fallback = sigil + SKILL_PREFIX[client] + alias
             replacements[sigil + alias] = fallback
             print(
@@ -98,6 +100,44 @@ def resolve_shortcuts(base, client, files, owned, shared, action, removing_peer)
             for shortcut, fallback in replacements.items():
                 contents = contents.replace(shortcut, fallback)
             files[name] = contents
+    return sigil + "execute-plan" in replacements
+
+
+def execution_entries(base, client, files, previous, fallback, action):
+    """Expose only the entry point needed by this installation."""
+    prefix = f".agents/skills/{SKILL_PREFIX[client]}"
+    folder = prefix + "execute-plan/"
+    if folder + "EXECUTE.md" not in files:
+        return []
+    if fallback and action != "uninstall":
+        files[folder + "SKILL.md"] = files[folder + "EXECUTE.md"]
+        files[folder + "agents/openai.yaml"] = CODEX_POLICY
+
+    # Retire only specific obsolete files whose recorded digest still matches.
+    # Never use arbitrary manifest keys as deletion targets.
+    retired = []
+    folders = [folder, prefix + "execute/"]
+    if client == "codex":
+        folders.append(".agents/skills/ape:execute-plan/")
+    for directory in folders:
+        for filename in ("SKILL.md", "agents/openai.yaml"):
+            name = directory + filename
+            if name in files:
+                continue
+            path = base / name
+            if name in previous and installed_hash(base, name) == previous[name]:
+                if action == "doctor":
+                    raise ValueError(
+                        f"obsolete entry: {path}. Run ape refresh in this scope"
+                    )
+                retired.append((path, None))
+            elif filename == "SKILL.md" and os.path.lexists(path):
+                print(
+                    paint("Extra execution skill:", "peach"),
+                    path,
+                    "— move it outside skills or disable this path in Codex, then restart.",
+                )
+    return retired
 
 
 def changes(base, client, roles, action, clients):
@@ -109,9 +149,11 @@ def changes(base, client, roles, action, clients):
     peer = {"codex": "agy", "agy": "codex"}.get(client) if local else None
     shared = read_record(base, peer) if peer else {}
 
-    resolve_shortcuts(base, client, files, owned, shared, action, peer in clients)
+    fallback = resolve_shortcuts(
+        base, client, files, owned, shared, action, peer in clients
+    )
+    ops = execution_entries(base, client, files, previous, fallback, action)
     updated = {}
-    ops = []
     problems = []
     removing = action == "uninstall"
     for name, contents in files.items():

@@ -63,7 +63,7 @@ def foreground(argv, env, plan, monitor):
             process.wait()
 
 
-def launch(args, client, roles, root, *, use_shortcut=False):
+def launch(args, client, roles, root, *, entry=None):
     env = os.environ.copy()
     env["PATH"] = (
         str(Path(__file__).resolve().parents[1]) + os.pathsep + env.get("PATH", "")
@@ -71,8 +71,7 @@ def launch(args, client, roles, root, *, use_shortcut=False):
     if client == "claude":
         env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
     prefix = "$" if client == "codex" else "/"
-    if not use_shortcut:
-        prefix += SKILL_PREFIX[client]
+    prefix += SKILL_PREFIX[client]
     planning = args.action == "plan"
     pair = roles["planner" if planning else "orchestrator"]
     print(
@@ -91,7 +90,8 @@ def launch(args, client, roles, root, *, use_shortcut=False):
     token = claim(plan)
     try:
         mode = "interactive" if args.interactive else "autonomous"
-        prompt = f"{prefix}{SHORTCUTS['execute']} {json.dumps(str(plan.relative_to(root)))} {mode} launcher-claim={token}"
+        entry = entry or prefix + SHORTCUTS["execute"]
+        prompt = f"{entry} {json.dumps(str(plan.relative_to(root)))} {mode} launcher-claim={token}"
         attempts = 3 if args.recover else 1
         for attempt in range(attempts):
             before = plan.read_bytes()

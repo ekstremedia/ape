@@ -122,6 +122,15 @@ fresh Sol session. <code>$run-plan</code> shows the handoff in the chat where
 you planned the change. In a fresh chat it executes or resumes the plan. On clients
 without named agent selection, the skill supplies explicit model, effort
 and worker instructions to a fresh subagent.</p>
+<p>Before delegation, Main reports the expected model and effort and checks
+the active turn in the current Codex thread’s local session file. The helper
+prints only routing information. Missing or incomplete metadata means
+unverified. Check <code>/model</code>. For the default Main settings restart with</p>
+<pre><code>codex --model gpt-6.2-sol -c 'model_reasoning_effort="medium"'</code></pre>
+<p>Worker, advisor and reviewer settings are separate. One independent reviewer
+checks both requirements and project conventions. The review command disables
+child agents and requires a CLI supporting <code>--no-subagents</code> and
+<code>--disable multi_agent_v2</code>.</p>
 <p>Codex reviews run separately with <code>codex exec --sandbox read-only</code>.
 That limits shell writes. Connected tools may have their own permissions.
 If the execution sandbox blocks authentication, run the review command printed by the skill from your terminal and bring the findings
@@ -166,6 +175,13 @@ to discuss significant design decisions. Both modes keep the terminal attached.
 Workers can request a senior implementer or advisor. Look for checks and
 decisions in the plan before moving on.</p>
 <pre><code>ape resume plans/Login.md --agent codex</code></pre>
+<p>For status during a long check, ask in the running session.
+The executor should keep the same process and record its exit once.
+Ape plans one required full suite after all phases. Earlier mandatory checks,
+per-commit rules and opt-in restrictions still apply. Reuse a pass only when
+its inputs match. The helper’s <code>inputs</code> digest covers named files
+and index entries. Check for new files and environmental changes separately.
+Integration stays open until verification and independent review pass.</p>
 <p>End the previous session first. Use the same working tree so the new client can
 inspect partial changes. Both workflows lock the plan during execution.
 Ape writes temporary review diffs under <code>.ape/reviews/</code>. Keep them out of commits.
@@ -180,7 +196,16 @@ Resume manually after closing a session normally.</p>
 <h2 id="help">Troubleshooting</h2>
 <p><strong>Missing command?</strong> Restart the client after installation.
 The installer preserves existing commands. If a short name is taken, use
-the matching namespaced command instead. Managed upgrades keep earlier aliases.</p>
+the matching namespaced command instead. In the shared skills directory, managed updates remove unchanged duplicate
+execution entries. If <code>ape doctor</code> reports extra copies, move those
+folders outside the skills directory or disable their paths in Codex. Restart
+the client. Use <code>ape doctor --local</code> for project installs.</p>
+<p>For manual installs with an execution name conflict, skip the occupied folder.
+In the copied <code>.agents/skills/ape-execute-plan/</code> folder, copy
+<code>EXECUTE.md</code> to <code>SKILL.md</code> only if the latter is absent.
+For local Antigravity use <code>ape-agy-execute-plan/</code>. A project can
+also shadow a global command. The launcher then reads the verified global
+procedure directly.</p>
 <pre><code>Claude Code    /ape:make-plan      /ape:execute-plan      /ape:run-plan
 Codex          $ape-make-plan      $ape-execute-plan      $ape-run-plan
 Antigravity    /ape-agy-make-plan  /ape-agy-execute-plan  /ape-agy-run-plan</code></pre>

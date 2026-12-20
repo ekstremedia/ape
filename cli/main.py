@@ -19,7 +19,7 @@ from native import (
     release,
     review,
 )
-from render import ADAPTERS, DEFAULTS, ROOT, config, read, render
+from render import ADAPTERS, DEFAULTS, ROOT, SKILL_PREFIX, config, read, render
 from session import launch
 
 GROUPS = {
@@ -128,6 +128,23 @@ def installations(root):
     return found
 
 
+def execution_entry(client, base, root):
+    """Select a verified shared skill without invoking a project override."""
+    owned = read_record(base, client)
+    sigil = "$" if client == "codex" else "/"
+    alias = "execute-plan"
+    fallback = SKILL_PREFIX[client] + alias
+    for name in (alias, fallback):
+        path = f".agents/skills/{name}/SKILL.md"
+        if path in owned and (base == root or not os.path.lexists(root / path)):
+            return sigil + name
+    # Projects can shadow a global shortcut after installation.
+    path = f".agents/skills/{fallback}/EXECUTE.md"
+    if path not in owned:
+        raise ValueError("execution command shadowed. Install ape locally")
+    return f'Read "{base / path}" and execute its full procedure with arguments'
+
+
 def main():
     args = parser().parse_args()
     action = args.action
@@ -148,6 +165,13 @@ def main():
             [sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT
         )
     if action == "build":
+        # Earlier builds published both shared adapters as extra skills.
+        for client in ("codex", "agy"):
+            folder = (
+                ROOT / "dist/.agents/skills" / (SKILL_PREFIX[client] + "execute-plan")
+            )
+            for obsolete in ("SKILL.md", "agents/openai.yaml"):
+                (folder / obsolete).unlink(missing_ok=True)
         for client, roles in DEFAULTS.items():
             for name, content in render(client, roles).items():
                 path = ROOT / "dist" / name
@@ -233,7 +257,9 @@ def main():
         else:
             pair = config(root)["codex"]["reviewer"]
             base = baseline(plan, args)
-            return review(plan, pair, read("reviewer"), base, args.protected, root)
+            return review(
+                plan, pair, read("reviewer"), base, args.protected, root, args.criteria
+            )
         return 0
     if action != "plan":
         args.target = str(plan_path(args.target, root))
@@ -265,17 +291,12 @@ def main():
     if client == "agy":
         print("Checking Antigravity models…", flush=True)
     manage(installed[client], [client], roles, "doctor")
-    # A user can hide the global namespaced skill from the Codex picker.
-    # Only use Ape's verified shortcut when the project hasn't shadowed it.
-    shortcut = ".agents/skills/execute-plan/SKILL.md"
-    use_shortcut = (
-        client == "codex"
-        and action != "plan"
-        and installed[client] == home
-        and not os.path.lexists(root / shortcut)
-        and shortcut in read_record(home, client)
-    )
-    return launch(args, client, roles[client], root, use_shortcut=use_shortcut)
+    entry = None
+    if action != "plan" and (
+        client == "codex" or (client == "agy" and installed[client] == root)
+    ):
+        entry = execution_entry(client, installed[client], root)
+    return launch(args, client, roles[client], root, entry=entry)
 
 
 if __name__ == "__main__":
