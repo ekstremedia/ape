@@ -481,6 +481,7 @@ class Evidence(unittest.TestCase):
         command = [sys.executable, ROOT / "cli/main.py", "review", self.plan]
         result = subprocess.run(
             [*command, "--integration"],
+            stdin=subprocess.DEVNULL,
             cwd=self.repo,
             env=self.env,
             capture_output=True,

@@ -40,7 +40,7 @@ codex plugin add ape@ape</code></pre>
 agy plugin install "$PWD/ape-agy"</code></pre>
 <p>Restart the client. Verify model selection and reviewer permissions before relying on plugins for unattended work.</p>
 <h3>Managed installation</h3>
-<p>The <a href="./#start">CLI option</a> installs v0.1.3. Run <code>ape update</code> to get the next release. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
+<p>The <a href="./#start">CLI option</a> installs v0.1.4. Run <code>ape update</code> to get the next release. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
 <pre><code>~/.ape/src/ape install --local                 # all three in this project
 ~/.ape/src/ape install --agent codex           # only Codex
 ~/.ape/src/ape install --local --agent agy     # only Antigravity here</code></pre>
@@ -197,7 +197,7 @@ Resume manually after closing a session normally.</p>
 <p><strong>Missing command?</strong> Restart the client after installation.
 The installer preserves existing commands. If a short name is taken, use
 the matching namespaced command instead. In the shared skills directory, managed updates remove unchanged duplicate
-execution entries. If <code>ape doctor</code> reports extra copies, move those
+entries. If <code>ape doctor</code> reports extra copies, move those
 folders outside the skills directory or disable their paths in Codex. Restart
 the client. Use <code>ape doctor --local</code> for project installs.</p>
 <p>For manual installs with an execution name conflict, skip the occupied folder.
