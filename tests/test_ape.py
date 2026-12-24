@@ -183,6 +183,7 @@ class Installation(unittest.TestCase):
     def ape(self, *args, fail=False):
         result = subprocess.run(
             [sys.executable, ROOT / "cli/main.py", *args],
+            stdin=subprocess.DEVNULL,
             env=self.env,
             cwd=self.project,
             text=True,
@@ -340,9 +341,13 @@ class Installation(unittest.TestCase):
             self.assertTrue(alias.is_file())
             self.assertFalse(old.exists())
             # Recreate an earlier managed adapter and a separate manual copy.
-            manual = folder / "ape:execute-plan/SKILL.md"
-            manual.parent.mkdir()
-            manual.write_text("personal")
+            manual = [
+                folder / f"ape:{name}/SKILL.md"
+                for name in ("make-plan", "execute-plan", "run-plan")
+            ]
+            for path in manual:
+                path.parent.mkdir()
+                path.write_text("personal")
             record = base / ".ape/codex.json"
             owned = json.loads(record.read_text())
             policy = old.parent / "agents/openai.yaml"
@@ -356,11 +361,15 @@ class Installation(unittest.TestCase):
             out = self.ape("update", "--offline", *args)
             self.assertFalse(old.exists())
             self.assertFalse(policy.exists())
-            self.assertIn(str(manual), out)
-            self.assertIn("disable this path", self.ape("doctor", *args))
+            doctor = self.ape("doctor", *args)
+            self.assertIn("disable this path", doctor)
+            for path in manual:
+                self.assertIn(str(path), out)
+                self.assertIn(str(path), doctor)
             self.assertIn("0 files", self.ape("refresh", *args))
             self.ape("uninstall", *args)
-            self.assertEqual(manual.read_text(), "personal")
+            for path in manual:
+                self.assertEqual(path.read_text(), "personal")
 
     def test_edited_shortcut_becomes_a_foreign_command(self):
         self.ape("install", "--agent", "codex")
@@ -401,6 +410,7 @@ class Installation(unittest.TestCase):
         )
         result = subprocess.run(
             [sys.executable, ROOT / "cli/main.py", "execute", self.plan, "--recover"],
+            stdin=subprocess.DEVNULL,
             cwd=self.project,
             env=self.env,
             check=False,

@@ -118,7 +118,8 @@ def execution_entries(base, client, files, previous, fallback, action):
     retired = []
     folders = [folder, prefix + "execute/"]
     if client == "codex":
-        folders.append(".agents/skills/ape:execute-plan/")
+        # Copies of Claude's skills keep their original names.
+        folders += [f".agents/skills/ape:{name}/" for name in SHORTCUTS.values()]
     for directory in folders:
         for filename in ("SKILL.md", "agents/openai.yaml"):
             name = directory + filename
@@ -133,7 +134,7 @@ def execution_entries(base, client, files, previous, fallback, action):
                 retired.append((path, None))
             elif filename == "SKILL.md" and os.path.lexists(path):
                 print(
-                    paint("Extra execution skill:", "peach"),
+                    paint("Extra Ape skill:", "peach"),
                     path,
                     "— move it outside skills or disable this path in Codex, then restart.",
                 )
