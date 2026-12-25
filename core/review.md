@@ -25,13 +25,21 @@ If consecutive rounds reveal related blockers, report elapsed time, rounds
 and test breadth. Group them and resolve the underlying design choice once
 before more patches. Keep unresolved blockers open.
 
-Before production transitions independently review the integrated procedure.
-Require executable or assigned operator steps, distinct observable states
-and rehearsed verification and rollback at every failure point, even before
-the first checkpoint. Retain old recovery until authority is proven. Enforce
-shared forward cutoffs protecting recovery time. Exercise boundary and overrun.
-Bind owner handoffs to reviewed versions and acceptance signals. Visibly
-supersede invalidated instructions and re-review before replacement.
+Before a production transition, such as a cutover or live migration, get an
+independent review of the whole procedure. Start only when all of this holds:
+
+- Each step that changes or restores state is a command, or assigned to a
+  named operator, with an expected result.
+- Each state shows a different result, so no check passes in the wrong one.
+- Each point of failure has a rehearsed check and rollback, even before the
+  first checkpoint.
+- The old recovery path stays open until a check proves the new system has
+  taken over. A completion marker is not proof.
+- Forward steps share an enforced cutoff that protects recovery time. Rehearse
+  a step that ends at the cutoff and one that overruns it.
+- Each owner handoff names the reviewed version and the result to accept. If a
+  later review invalidates it, mark it superseded and review the replacement
+  before sending it.
 
 After all phases run global checks and request a fresh review of the entire
 change from the original base, including new files. Inspect final status.

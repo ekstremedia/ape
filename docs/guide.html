@@ -182,6 +182,10 @@ per-commit rules and opt-in restrictions still apply. Reuse a pass only when
 its inputs match. The helper’s <code>inputs</code> digest covers named files
 and index entries. Check for new files and environmental changes separately.
 Integration stays open until verification and independent review pass.</p>
+<p>Ape commits and pushes only on request. Ask when planning or starting the
+run, or keep a standing rule in your project’s instructions.</p>
+<pre><code>Commit each finished step and push it.                  # plan runs too
+Commit each finished step. Plan runs wait until I ask.  # not plan runs</code></pre>
 <p>End the previous session first. Use the same working tree so the new client can
 inspect partial changes. Both workflows lock the plan during execution.
 Ape writes temporary review diffs under <code>.ape/reviews/</code>. Keep them out of commits.
