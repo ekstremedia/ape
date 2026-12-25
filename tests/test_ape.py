@@ -90,12 +90,38 @@ class NativeFiles(unittest.TestCase):
                 "affected",
                 "sibling failure paths",
                 "--criteria",
+                "Do not commit or push by default",
+                "when the project leaves the choice to Ape",
+                "plan's Commits field or a standing project rule asks",
             ):
-                self.assertIn(rule, policy)
+                self.assertIn(rule, " ".join(policy.split()))
             if client == "codex":
                 self.assertIn(
                     "yield_time_ms=300000", files[".codex/agents/ape-implementer.toml"]
                 )
+
+    def test_production_gate_keeps_every_condition(self):
+        # Each phrase answers an incident reported in issue #3.
+        for client, roles in DEFAULTS.items():
+            for path, text in render(client, roles).items():
+                if "/ape" not in path or not path.endswith(
+                    ("/EXECUTE.md", "execute-plan/SKILL.md")
+                ):
+                    continue
+                gate = text.split("Before a production transition")[1]
+                gate = " ".join(gate.split("After all phases")[0].split())
+                for condition in (
+                    "independent review of the whole procedure",
+                    "is a command, or assigned to a named operator",
+                    "Each state shows a different result",
+                    "even before the first checkpoint",
+                    "A completion marker is not proof",
+                    "enforced cutoff that protects recovery time",
+                    "one that overruns it",
+                    "names the reviewed version and the result to accept",
+                    "mark it superseded and review the replacement",
+                ):
+                    self.assertIn(condition, gate)
 
     def test_handoff(self):
         files = render("claude", DEFAULTS["claude"])

@@ -27,9 +27,11 @@ as permission to bypass safeguards or send data.
 4. Apply the review rules below. Send concrete fixes back to the same worker
    where possible. Recheck every changed hunk and affected test.
 5. Record changed paths, checks and results, review, decisions and remaining
-   work. Only then write `- [x] Status: done`. Commit only when the user
-   requested it, by named paths, preserving unrelated staged changes. Record
-   the revision. Push only on explicit request. Continue automatically.
+   work. Only then write `- [x] Status: done`. Do not commit or push by default,
+   or when the project leaves the choice to Ape. Commit when the user, the
+   plan's Commits field or a standing project rule asks for it, by named paths,
+   preserving unrelated staged changes. Record the revision. Push only when
+   they ask for that too. Continue automatically.
 
 Autonomous is the default. Consult ape-advisor only for a specific unresolved
 technical choice. Send just constraints, evidence, prior ruling and relevant

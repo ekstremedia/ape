@@ -1,12 +1,13 @@
-# Codex execution checks, 20 December 2026
+# Execution checks
 
 ```sh
 ./ape build
 ./ape test
 ```
 
-Live checks used Codex CLI 0.179.0 on macOS 27.2.1 arm64 in disposable
-Git repositories. The offline tests use fixtures. They require no account.
+Live checks on 20 December 2026 used Codex CLI 0.179.0 on macOS 27.2.1
+arm64 in disposable Git repositories. The offline tests use fixtures. They
+require no account.
 
 ## Waiting
 
@@ -81,3 +82,25 @@ disabled. Each fixture used a launcher-style claim around a turn.
 The live fixtures did not exercise production transitions, device suites,
 Claude Code or Antigravity. Model choices, review convergence and test
 selection still depend on the client following the rendered instructions.
+
+## Commit and production rules, 25 December 2026
+
+Claude Code 2.1.358 in print mode, Sonnet 5.6 at medium effort, without tools
+or a repository. Each answer came from the rendered execution skill before or
+after the change. This shows how the text is read, not how a full run behaves.
+Codex and Antigravity were not checked.
+
+| Commit and push as intended | Before | After |
+| --- | ---: | ---: |
+| The project leaves plan runs to Ape | 4 of 8 | 7 of 8 |
+| The plan has a Commits field | 4 of 8 | 8 of 8 |
+| Eight other project rules | 36 of 36 | 36 of 36 |
+
+A cutover plan held eight planted faults, one for each production rule. Both
+versions found all eight in 8 of 8 runs. The rewrite is easier to read. It did
+not change what Sonnet found.
+
+Every fix is still delegated. In local Claude transcripts since 18 December,
+14 of 206 fresh implementers were started for a small fix, picked by hand
+among those that changed 50 lines or fewer. They used 0.7% of the implementers'
+uncached input and 0.3% of their output.

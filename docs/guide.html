@@ -40,7 +40,7 @@ codex plugin add ape@ape</code></pre>
 agy plugin install "$PWD/ape-agy"</code></pre>
 <p>Restart the client. Verify model selection and reviewer permissions before relying on plugins for unattended work.</p>
 <h3>Managed installation</h3>
-<p>The <a href="./#start">CLI option</a> installs v0.1.4. Run <code>ape update</code> to get the next release. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
+<p>The <a href="./#start">CLI option</a> installs v0.1.5. Run <code>ape update</code> to get the next release. Use <code>~/.ape/src/ape</code> in place of <code>ape</code> if you skip PATH setup.</p>
 <pre><code>~/.ape/src/ape install --local                 # all three in this project
 ~/.ape/src/ape install --agent codex           # only Codex
 ~/.ape/src/ape install --local --agent agy     # only Antigravity here</code></pre>
@@ -182,6 +182,10 @@ per-commit rules and opt-in restrictions still apply. Reuse a pass only when
 its inputs match. The helper’s <code>inputs</code> digest covers named files
 and index entries. Check for new files and environmental changes separately.
 Integration stays open until verification and independent review pass.</p>
+<p>Ape commits and pushes only on request. Ask when planning or starting the
+run, or keep a standing rule in your project’s instructions.</p>
+<pre><code>Commit each finished step and push it.                  # plan runs too
+Commit each finished step. Plan runs wait until I ask.  # not plan runs</code></pre>
 <p>End the previous session first. Use the same working tree so the new client can
 inspect partial changes. Both workflows lock the plan during execution.
 Ape writes temporary review diffs under <code>.ape/reviews/</code>. Keep them out of commits.
